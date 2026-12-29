@@ -32,6 +32,8 @@ if (test) {
     "instruments.ts",
     "illustrate.mjs",
     "build.mjs",
+    "physics_sim.py",
+    "tools/analyze.py",
     "package.json",
     "package-lock.json",
     "README.md",
@@ -42,7 +44,7 @@ if (test) {
   const data = JSON.stringify(files).replaceAll("<", "\\u003c");
   const js = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
   const description =
-    "Interactive 3D flight physics simulator with a quadcopter, helicopter, and two-stage recoverable rocket over a procedural mountain airfield.";
+    "Interactive 3D flight physics simulator with 7 vehicles—quadcopter, helicopter, two-stage rocket, airplane, airship, cargo transport, and Starship—plus LEO satellite orbit and Python 6-DOF simulation.";
   const page = [
     '<!doctype html><html lang="en"><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',

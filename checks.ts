@@ -1,6 +1,6 @@
 // Integration and invariant tests for the fixed-step flight kernel.
 // All cases are independent of DOM, drawing speed and hardware.
-import { Flight, dt, neutral, gravity, density, rad, g0, names, up } from "./flight";
+import { Flight, dt, neutral, gravity, density, atmosphere, rad, g0, names, up } from "./flight";
 import { Vector3 } from "three";
 let passed = 0;
 function assert(ok: boolean, message: string) {
@@ -385,6 +385,61 @@ test("Starship full sequence: hot-stage separation, belly-flop, reentry heating,
     "m/s, heat=",
     sawHeat,
   );
+});
+
+test("ISA atmosphere temperature, speed of sound, and Mach computation", () => {
+  const sea = atmosphere(0);
+  close(sea.temperature, 288.15, 1e-6);
+  close(sea.pressure, 101325, 1e-2);
+  close(sea.speedOfSound, 340.294, 0.01);
+  const high = atmosphere(11000);
+  assert(high.temperature < sea.temperature && high.speedOfSound < sea.speedOfSound, "ISA must cool with altitude");
+  const r = new Flight(2);
+  r.airborne = true;
+  r.v.set(0, sea.speedOfSound, 0);
+  close(r.mach, 1.0, 0.01);
+});
+
+test("Airship 10 kWh battery uses exact Wh discharge units", () => {
+  const s = new Flight(4);
+  close(s.battery, 10000);
+  s.action();
+  advance(s, 1);
+  assert(s.battery < 10000 && s.battery > 9990, "Airship 10 kWh battery discharge rate mismatch: " + s.battery);
+});
+
+test("Fixed-wing ground effect boosts lift near runway surface", () => {
+  const low = new Flight(3),
+    high = new Flight(3);
+  for (const s of [low, high]) {
+    s.airborne = true;
+    s.v.set(0, 0, -32);
+    s.throttle = 0.5;
+  }
+  low.p.set(126, 1.0, 0);
+  high.p.set(126, 120.0, 0);
+  low.step();
+  high.step();
+  assert(low.liftForce > high.liftForce * 1.05, "Expected ground effect lift boost at 1 m AGL");
+});
+
+test("Starship touchdown clears transient phase flags and sets brakes only for fixed-wing", () => {
+  const s = new Flight(6);
+  s.stage = 1;
+  s.airborne = true;
+  s.bellyFlop = true;
+  s.flipping = true;
+  s.landingBurn = true;
+  s.p.set(-118, 0.002, -86);
+  s.v.set(0, -1.5, 0);
+  s.step();
+  assert(!!s.impact && !s.bellyFlop && !s.flipping && !s.landingBurn && !s.brakes, "Stale Starship flags after touch");
+  const p = new Flight(3);
+  p.airborne = true;
+  p.p.set(126, 0.002, 0);
+  p.v.set(0, -1.5, -10);
+  p.step();
+  assert(!!p.impact && p.brakes, "Expected fixed-wing brakes engaged on landing");
 });
 
 console.log(passed, "checks passed");

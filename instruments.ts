@@ -56,7 +56,9 @@ export function attitudeScale(
   ctx.roundRect(-127, 126, 254, 32, 7);
   ctx.fill();
   ctx.fillStyle = "#f2f9ff";
-  ctx.fillText("PITCH " + Math.round(pitch / rad) + "°   BANK " + Math.round(bank / rad) + "°", 0, 142);
+  const pitchDeg = Math.round(pitch / rad) || 0;
+  const bankDeg = Math.round(bank / rad) || 0;
+  ctx.fillText("PITCH " + pitchDeg + "°   BANK " + bankDeg + "°", 0, 142);
   ctx.restore();
 }
 
@@ -65,6 +67,7 @@ export function pilotDisplay(canvas: HTMLCanvasElement, s: Flight, visible: bool
   if (!visible) return;
   const width = canvas.clientWidth,
     height = canvas.clientHeight;
+  if (!width || !height) return;
   const scale = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.round(width * scale),
     h = Math.round(height * scale);

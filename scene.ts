@@ -32,18 +32,18 @@ const white = 0xf6f9fa,
 const gloss = (color: number, roughness = 0.3, metalness = 0.12) =>
   new T.MeshStandardMaterial({ color, roughness, metalness });
 const bright = (color: number) => new T.MeshBasicMaterial({ color });
-const glass = gloss(0x15344a, 0.08, 0.35),
-  lens = gloss(0x065587, 0.03, 0.4),
-  stainless = gloss(0xd4dce2, 0.24, 0.84),
-  chrome = gloss(0xeaf0f5, 0.16, 0.92),
-  heatTile = gloss(0x161b21, 0.88, 0.08),
-  tire = gloss(0x17191c, 0.95, 0.02),
-  goldFoil = gloss(0xe0aa32, 0.28, 0.88),
-  solarCell = gloss(0x143c7a, 0.18, 0.48);
+const glass = gloss(0x13354c, 0.06, 0.55),
+  lens = gloss(0x065587, 0.03, 0.45),
+  stainless = gloss(0xd4dce2, 0.22, 0.86),
+  chrome = gloss(0xeaf0f5, 0.14, 0.94),
+  heatTile = gloss(0x161b21, 0.86, 0.08),
+  tire = gloss(0x17191c, 0.94, 0.02),
+  goldFoil = gloss(0xe0aa32, 0.26, 0.9),
+  solarCell = gloss(0x143c7a, 0.16, 0.52);
 const paints = new Map<number, T.Material>();
 function paint(c: Paint) {
   if (typeof c !== "number") return c;
-  if (!paints.has(c)) paints.set(c, gloss(c, 0.72));
+  if (!paints.has(c)) paints.set(c, gloss(c, 0.52, 0.08));
   return paints.get(c)!;
 }
 function place<O extends Parent>(parent: Parent, o: O, p: Point) {
@@ -439,7 +439,7 @@ function airplane(parent: Parent) {
   // Nose propeller
   const spin = prop(group(parent, [0, 0.18, -3.26]), 1.08, 2, 0.11);
   return (s: Flight) => {
-    spin(s.propPhase, s.fuel > 0 ? s.throttle : 0);
+    spin(s.propPhase, s.fuel > 0 ? s.throttle : s.airspeed > 5 ? 0.35 : 0);
     flapsL.forEach((f) => (f.rotation.x = s.flapAngle * 0.48));
     ailerons[0].rotation.x = -s.aileron * 0.32;
     ailerons[1].rotation.x = s.aileron * 0.32;
@@ -527,9 +527,9 @@ function transport(parent: Parent) {
       box(parent, glass, [s * 1.74, 1.85, j * 1.1], 0.08, 0.32, 0.44, 0.04);
     }
   }
-  // Cockpit windshield (proud curved wraparound glass visible on nose cone)
-  oval(parent, glass, [0, 2.18, -8.35], 1.38, 0.56, 1.65, 20);
-  box(parent, glass, [0, 2.28, -8.65], 2.02, 0.52, 1.12, 0.14).rotation.x = 0.52;
+  // Cockpit windshield (sleek wraparound glass with center mullion)
+  oval(parent, glass, [0, 2.15, -8.15], 1.38, 0.54, 1.55, 20);
+  box(parent, hull, [0, 2.28, -8.85], 0.14, 0.52, 0.9, 0.03).rotation.x = 0.42;
   // High-mounted swept wing box & fairing
   box(parent, hull, [0, 3.05, -0.4], 2.9, 0.85, 5.4, 0.28);
   const flaps: T.Group[] = [];
@@ -562,10 +562,10 @@ function transport(parent: Parent) {
       cylinder(parent, tire, [s * 1.88, -1.32, wz], 0.46, 0.26, 0.46, 18).rotation.z = PI / 2;
     }
   }
-  // Twin nose gear
-  rod(parent, steel, [0, 0.1, -6.9], [0, -1.25, -7.15], 0.1);
+  // Twin nose gear (flush with main bogies at y = -1.78)
+  rod(parent, steel, [0, 0.1, -6.9], [0, -1.42, -7.15], 0.1);
   for (const wx of [-0.22, 0.22])
-    cylinder(parent, tire, [wx, -1.35, -7.15], 0.34, 0.18, 0.34, 16).rotation.z = PI / 2;
+    cylinder(parent, tire, [wx, -1.44, -7.15], 0.34, 0.18, 0.34, 16).rotation.z = PI / 2;
   // T-Tail vertical fin + high horizontal stabilizer
   box(parent, navy, [0, 4.75, 11.45], 0.36, 4.9, 2.85, 0.1).rotation.x = -0.34;
   box(parent, orange, [0, 6.75, 12.2], 0.38, 0.65, 2.1, 0.06);
@@ -576,7 +576,8 @@ function transport(parent: Parent) {
   box(elev, orange, [0, 0, 0.34], 8.3, 0.14, 0.68, 0.04);
   const strobe = oval(parent, bright(0xff2c1a), [0, 7.36, 12.2], 0.16, 0.16, 0.16, 10);
   return (s: Flight) => {
-    spins.forEach((fn, idx) => fn(s.propPhase * (idx ? -1 : 1), s.fuel > 0 ? s.throttle : 0));
+    const pSpd = s.fuel > 0 ? s.throttle : s.airspeed > 5 ? 0.35 : 0;
+    spins.forEach((fn, idx) => fn(s.propPhase * (idx ? -1 : 1), pSpd));
     flaps.forEach((f) => (f.rotation.x = s.flapAngle * 0.52));
     ailerons[0].rotation.x = -s.aileron * 0.3;
     ailerons[1].rotation.x = s.aileron * 0.3;
@@ -690,6 +691,7 @@ function starship(parent: Parent, world: Parent) {
     transparent: true,
     opacity: 0,
     depthWrite: false,
+    side: T.DoubleSide,
   });
   const plasma = mesh(
     upper,
@@ -725,7 +727,7 @@ function starship(parent: Parent, world: Parent) {
     fwdFlaps[1].rotation.y = -0.72 * s.flapFwd;
     aftFlaps[0].rotation.y = 0.68 * s.flapAft;
     aftFlaps[1].rotation.y = -0.68 * s.flapAft;
-    plasmaMat.opacity = clamp(s.heating * 0.55, 0, 0.55);
+    plasmaMat.opacity = clamp(s.heating * (0.48 + 0.1 * sin(s.time * 42)), 0, 0.58);
     plasma.visible = s.heating > 0.04;
     flame.visible = s.thrust.length() > 1000;
     flame.position.y = s.stage ? -13.6 : -32.2;
@@ -735,7 +737,13 @@ function starship(parent: Parent, world: Parent) {
     satUpdate(s);
   };
 }
-function buildRunwayTexture(random: () => number) {
+function makeCanvasTexture(cv: HTMLCanvasElement, anisotropy: number) {
+  const tex = new T.CanvasTexture(cv);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = anisotropy;
+  return tex;
+}
+function buildRunwayTexture(random: () => number, anisotropy: number) {
   const cw = 512,
     ch = 2048;
   const cv = document.createElement("canvas");
@@ -743,37 +751,44 @@ function buildRunwayTexture(random: () => number) {
   cv.height = ch;
   const ctx = cv.getContext("2d", { willReadFrequently: true })!;
   // Rich weathered dark asphalt base
-  ctx.fillStyle = "#323b43";
+  ctx.fillStyle = "#313a42";
   ctx.fillRect(0, 0, cw, ch);
-  // Subtle wheel-track sheen & shoulder border
-  ctx.fillStyle = "#293138";
-  ctx.fillRect(0, 0, 26, ch);
-  ctx.fillRect(cw - 26, 0, 26, ch);
-  ctx.fillStyle = "#e8edf0";
-  ctx.fillRect(28, 0, 10, ch);
-  ctx.fillRect(cw - 38, 0, 10, ch);
-  // Tire touchdown rubber marks near both thresholds
-  ctx.fillStyle = "rgba(15,18,22,0.42)";
-  ctx.fillRect(cw * 0.34, 150, cw * 0.12, 340);
-  ctx.fillRect(cw * 0.54, 150, cw * 0.12, 340);
-  ctx.fillRect(cw * 0.34, ch - 490, cw * 0.12, 340);
-  ctx.fillRect(cw * 0.54, ch - 490, cw * 0.12, 340);
+  // Subtle shoulder borders & white edge lines
+  ctx.fillStyle = "#262e35";
+  ctx.fillRect(0, 0, 28, ch);
+  ctx.fillRect(cw - 28, 0, 28, ch);
+  ctx.fillStyle = "#eef2f5";
+  ctx.fillRect(30, 0, 10, ch);
+  ctx.fillRect(cw - 40, 0, 10, ch);
+  // Touchdown zone tire rubber marks near both ends
+  ctx.fillStyle = "rgba(12,16,20,0.45)";
+  ctx.fillRect(cw * 0.33, 145, cw * 0.13, 360);
+  ctx.fillRect(cw * 0.54, 145, cw * 0.13, 360);
+  ctx.fillRect(cw * 0.33, ch - 505, cw * 0.13, 360);
+  ctx.fillRect(cw * 0.54, ch - 505, cw * 0.13, 360);
   // Threshold piano keys (both ends)
-  ctx.fillStyle = "#eef2f4";
+  ctx.fillStyle = "#f2f5f7";
   for (let i = 0; i < 8; i++) {
     const x = 58 + i * 50 + (i >= 4 ? 12 : 0);
-    ctx.fillRect(x, 42, 32, 118);
-    ctx.fillRect(x, ch - 160, 32, 118);
+    ctx.fillRect(x, 38, 32, 118);
+    ctx.fillRect(x, ch - 156, 32, 118);
   }
   // Aiming point blocks
-  ctx.fillRect(108, 340, 74, 150);
-  ctx.fillRect(cw - 182, 340, 74, 150);
-  ctx.fillRect(108, ch - 490, 74, 150);
-  ctx.fillRect(cw - 182, ch - 490, 74, 150);
+  ctx.fillRect(108, 345, 74, 150);
+  ctx.fillRect(cw - 182, 345, 74, 150);
+  ctx.fillRect(108, ch - 495, 74, 150);
+  ctx.fillRect(cw - 182, ch - 495, 74, 150);
+  // Touchdown zone pairs
+  for (const offset of [600, 740]) {
+    ctx.fillRect(128, offset, 36, 65);
+    ctx.fillRect(cw - 164, offset, 36, 65);
+    ctx.fillRect(128, ch - offset - 65, 36, 65);
+    ctx.fillRect(cw - 164, ch - offset - 65, 36, 65);
+  }
   // Dashed centerline
-  for (let y = 260; y < ch - 260; y += 92) ctx.fillRect(cw / 2 - 7, y, 14, 52);
-  // Runway numbers: 18 (north/top) and 36 (south/bottom) — compensate 6.25x longitudinal plane aspect
-  ctx.fillStyle = "#f2f5f7";
+  for (let y = 270; y < ch - 270; y += 92) ctx.fillRect(cw / 2 - 7, y, 14, 52);
+  // Runway numbers: 18 (north) and 36 (south)
+  ctx.fillStyle = "#f4f7f9";
   ctx.font = "bold 170px Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -791,17 +806,14 @@ function buildRunwayTexture(random: () => number) {
   // Asphalt aggregate grain
   const px = ctx.getImageData(0, 0, cw, ch);
   for (let i = 0; i < px.data.length; i += 4) {
-    const k = (random() - 0.5) * 20;
+    const k = (random() - 0.5) * 18;
     px.data[i] = clamp(px.data[i] + k, 0, 255);
     px.data[i + 1] = clamp(px.data[i + 1] + k, 0, 255);
     px.data[i + 2] = clamp(px.data[i + 2] + k, 0, 255);
   }
   ctx.putImageData(px, 0, 0);
-  const tex = new T.CanvasTexture(cv);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 8;
   const mat = new T.MeshStandardMaterial({
-    map: tex,
+    map: makeCanvasTexture(cv, anisotropy),
     roughness: 0.88,
     metalness: 0.04,
     polygonOffset: true,
@@ -811,51 +823,107 @@ function buildRunwayTexture(random: () => number) {
   mat.userData = { pixels: px.data, w: cw, h: ch, side: cw };
   return mat;
 }
-function buildApronTexture(random: () => number) {
-  const s = 1024;
+function buildTaxiwayTexture(random: () => number, anisotropy: number) {
+  const cw = 512,
+    ch = 256;
   const cv = document.createElement("canvas");
-  cv.width = s;
-  cv.height = s;
+  cv.width = cw;
+  cv.height = ch;
   const ctx = cv.getContext("2d", { willReadFrequently: true })!;
-  ctx.fillStyle = "#69767f";
-  ctx.fillRect(0, 0, s, s);
-  // Concrete expansion grid
-  ctx.fillStyle = "#4d5963";
-  for (let i = 0; i <= 10; i++) {
-    ctx.fillRect(0, Math.round((i * s) / 10), s, 3);
-    ctx.fillRect(Math.round((i * s) / 10), 0, 3, s);
+  ctx.fillStyle = "#3a444d";
+  ctx.fillRect(0, 0, cw, ch);
+  // Subtle edge curbs
+  ctx.fillStyle = "#2b333a";
+  ctx.fillRect(0, 0, cw, 16);
+  ctx.fillRect(0, ch - 16, cw, 16);
+  // Continuous yellow edge lines
+  ctx.fillStyle = "#e8ae3d";
+  ctx.fillRect(0, 20, cw, 7);
+  ctx.fillRect(0, ch - 27, cw, 7);
+  // Central taxi guideline
+  ctx.fillRect(0, ch / 2 - 6, cw, 12);
+  // Hold-short double solid + double dashed bars near runway end (east/+X)
+  ctx.fillRect(cw - 78, 28, 7, ch - 56);
+  ctx.fillRect(cw - 65, 28, 7, ch - 56);
+  for (let y = 34; y < ch - 34; y += 30) {
+    ctx.fillRect(cw - 52, y, 7, 18);
+    ctx.fillRect(cw - 39, y, 7, 18);
   }
-  // Yellow safety taxi boundary lines & lead-in lanes
-  ctx.fillStyle = "#eab243";
-  ctx.fillRect(92, 24, 9, s - 48);
-  ctx.fillRect(s - 101, 24, 9, s - 48);
-  ctx.fillStyle = "#eef1ec";
-  for (let j = 0; j < 6; j++) {
-    const y = 110 + j * 150;
-    ctx.fillRect(148, y, 10, 62);
-    ctx.fillRect(s - 158, y, 10, 62);
-  }
-  // Dashed central guide lines
-  ctx.fillStyle = "#e3d6ad";
-  for (let j = 0; j < 14; j++) {
-    ctx.fillRect(s * 0.42 - 3, 45 + j * 70, 6, 36);
-    ctx.fillRect(s * 0.58 - 3, 45 + j * 70, 6, 36);
-  }
-  // Subtle concrete weathering noise
-  const px = ctx.getImageData(0, 0, s, s);
+  const px = ctx.getImageData(0, 0, cw, ch);
   for (let i = 0; i < px.data.length; i += 4) {
-    const k = (random() - 0.5) * 26;
+    const k = (random() - 0.5) * 18;
     px.data[i] = clamp(px.data[i] + k, 0, 255);
     px.data[i + 1] = clamp(px.data[i + 1] + k, 0, 255);
     px.data[i + 2] = clamp(px.data[i + 2] + k, 0, 255);
   }
   ctx.putImageData(px, 0, 0);
-  const tex = new T.CanvasTexture(cv);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 8;
   const mat = new T.MeshStandardMaterial({
-    map: tex,
+    map: makeCanvasTexture(cv, anisotropy),
+    roughness: 0.9,
+    metalness: 0.03,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  mat.userData = { pixels: px.data, w: cw, h: ch, side: cw };
+  return mat;
+}
+function buildApronTexture(random: () => number, anisotropy: number) {
+  const s = 1024;
+  const cv = document.createElement("canvas");
+  cv.width = s;
+  cv.height = s;
+  const ctx = cv.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#66737c";
+  ctx.fillRect(0, 0, s, s);
+  // Concrete expansion slab joints
+  ctx.fillStyle = "#4b5761";
+  for (let i = 0; i <= 10; i++) {
+    ctx.fillRect(0, Math.round((i * s) / 10), s, 3);
+    ctx.fillRect(Math.round((i * s) / 10), 0, 3, s);
+  }
+  // Subtle oil/tire weathering blotches
+  for (let i = 0; i < 18; i++) {
+    ctx.fillStyle = "rgba(40,48,56,0.12)";
+    ctx.beginPath();
+    ctx.arc(random() * s, random() * s, 26 + random() * 48, 0, tau);
+    ctx.fill();
+  }
+  // Yellow safety perimeter & aircraft stand lead-in boxes
+  ctx.strokeStyle = "#eab243";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(42, 34, s - 84, s - 68);
+  ctx.fillStyle = "#eab243";
+  ctx.fillRect(108, 42, 8, s - 84);
+  ctx.fillRect(s - 116, 42, 8, s - 84);
+  // Parking bay markings along west apron
+  ctx.fillStyle = "#eef2f4";
+  for (let j = 0; j < 6; j++) {
+    const y = 110 + j * 150;
+    ctx.fillRect(148, y, 10, 62);
+    ctx.fillRect(s - 158, y, 10, 62);
+  }
+  // Dashed central guide lines (clear of center helipad)
+  ctx.fillStyle = "#e3d6ad";
+  for (let j = 0; j < 14; j++) {
+    const y = 55 + j * 68;
+    if (abs(y - s / 2) < 160) continue;
+    ctx.fillRect(s * 0.42 - 3, y, 6, 36);
+    ctx.fillRect(s * 0.58 - 3, y, 6, 36);
+  }
+  // Subtle concrete weathering noise
+  const px = ctx.getImageData(0, 0, s, s);
+  for (let i = 0; i < px.data.length; i += 4) {
+    const k = (random() - 0.5) * 24;
+    px.data[i] = clamp(px.data[i] + k, 0, 255);
+    px.data[i + 1] = clamp(px.data[i + 1] + k, 0, 255);
+    px.data[i + 2] = clamp(px.data[i + 2] + k, 0, 255);
+  }
+  ctx.putImageData(px, 0, 0);
+  const mat = new T.MeshStandardMaterial({
+    map: makeCanvasTexture(cv, anisotropy),
     roughness: 0.92,
+    metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -863,36 +931,46 @@ function buildApronTexture(random: () => number) {
   mat.userData = { pixels: px.data, side: s, w: s, h: s };
   return mat;
 }
-function airfield(world: T.Scene, software: boolean) {
+function airfield(world: T.Scene, software: boolean, anisotropy: number) {
   let seed = 3927;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  const N = software ? 148 : 296;
+  const N = software ? 156 : 312;
   const geo = new T.PlaneGeometry(2, 2, N, N).rotateX(-PI / 2),
     p = geo.attributes.position;
   const colors: number[] = [];
-  const stretch = (v: number) => v * (680 + 5300 * Math.abs(v));
-  const nearFlatStructure = (x: number, z: number) => {
-    const inApron = abs(x) < 92 && abs(z) < 120;
-    const inRunway = abs(x - RUNWAY_X) < 38 && abs(z) < 495;
-    const inTaxi = x > 45 && x < 130 && abs(z) < 26;
-    const inStarPad = hypot(x - STARSHIP_X, z - STARSHIP_Z) < 42;
-    return inApron || inRunway || inTaxi || inStarPad;
+  const stretch = (v: number) => v * (620 + 5380 * Math.abs(v));
+  // Depress visual terrain ONLY strictly inside solid concrete/asphalt slab footprints.
+  // Outer flat plateau stays at y = 0.00 so ZERO trenches appear and ZERO buildings float!
+  const underSlab = (x: number, z: number) => {
+    const inApron = abs(x) < 57 && abs(z) < 72;
+    const inRunway = abs(x - RUNWAY_X) < 20 && abs(z) < 458;
+    const inTaxiA = x > 54 && x < 109 && abs(z) < 9.5;
+    const inTaxiB = x > 54 && x < 109 && abs(z - 340) < 9.5;
+    const inTaxiC = x > 54 && x < 109 && abs(z + 340) < 9.5;
+    const inParallel = x > 58 && x < 74 && abs(z) < 348;
+    const inStarPad = hypot(x - STARSHIP_X, z - STARSHIP_Z) < 24;
+    return inApron || inRunway || inTaxiA || inTaxiB || inTaxiC || inParallel || inStarPad;
   };
   for (let i = 0; i < p.count; i++) {
     const x = stretch(p.getX(i)),
       z = stretch(p.getZ(i)),
       rawH = terrain(x, z);
-    // Depress visual terrain cleanly under concrete slabs so zero Z-fighting ever happens at any altitude!
-    const h = nearFlatStructure(x, z) && rawH < 0.25 ? -0.78 : rawH;
+    const h = underSlab(x, z) && rawH < 0.15 ? -0.52 : rawH;
     p.setXYZ(i, x, h, z);
-    const c = new T.Color(0x88995a).lerp(new T.Color(0x315442), smooth(140, 680, hypot(x, z)));
+    // Rich alpine meadow to conifer valley color grading
+    const d = hypot(x, z);
+    const c = new T.Color(0x7c9253).lerp(new T.Color(0x2f5440), smooth(140, 720, d));
+    // Subtle lighter mowed grass collar immediately surrounding the airfield
+    if (d < 210 && rawH >= -0.05) {
+      c.lerp(new T.Color(0x889d5a), 0.35 * (1 - smooth(120, 210, d)));
+    }
     // Sandy/pebble alpine lake shoreline ring
-    if (rawH < water + 3.8) c.lerp(new T.Color(0xb2a585), smooth(water + 3.8, water - 0.5, rawH));
+    if (rawH < water + 4.2) c.lerp(new T.Color(0xb8aa88), smooth(water + 4.2, water - 0.5, rawH));
     // Exposed granite rock slopes & elevation
-    c.lerp(new T.Color(0x6d767e), smooth(34, 210, rawH));
+    c.lerp(new T.Color(0x6d767e), smooth(34, 205, rawH));
     // Snowcaps above alpine treeline
-    c.lerp(new T.Color(0xf4f9fc), smooth(255, 360, rawH + noise(x / 95, z / 95) * 85));
-    colors.push(...c.multiplyScalar(0.78 + 0.42 * random()).toArray());
+    c.lerp(new T.Color(0xf4f9fc), smooth(250, 355, rawH + noise(x / 95, z / 95) * 85));
+    colors.push(...c.multiplyScalar(0.84 + 0.32 * random()).toArray());
   }
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
@@ -900,35 +978,42 @@ function airfield(world: T.Scene, software: boolean) {
   const ground = mesh(
     landscape,
     geo,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, flatShading: false }),
     [0, 0, 0],
   );
-  // Crisp alpine lake with polygonOffset so shallow shoreline edges never flicker
+  const foliageMat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.94,
+    metalness: 0.02,
+    flatShading: true,
+  });
+  // Crisp alpine lake with clean depth offset & specular reflection so shoreline edges never shimmer
   const waterMat = new T.MeshStandardMaterial({
-    color: 0x3b849b,
-    roughness: 0.24,
-    metalness: 0.16,
+    color: 0x267491,
+    roughness: 0.14,
+    metalness: 0.36,
     polygonOffset: true,
     polygonOffsetFactor: 2,
     polygonOffsetUnits: 2,
   });
-  mesh(landscape, new T.PlaneGeometry(10240, 10240).rotateX(-PI / 2), waterMat, [0, water, 0]);
+  mesh(landscape, new T.PlaneGeometry(10800, 10800).rotateX(-PI / 2), waterMat, [0, water, 0]);
 
   // --- VARIED ALPINE FOREST & GRANITE BOULDERS (merged geometry for WebGL + Software 3D speed) ---
   const forest: T.BufferGeometry[] = [];
   const excluded = (x: number, z: number) =>
-    (abs(x) < 105 && abs(z) < 126) ||
-    (abs(x - RUNWAY_X) < 58 && abs(z) < 505) ||
-    (x > 46 && x < 140 && (abs(z) < 34 || abs(abs(z) - 340) < 34)) ||
-    hypot(x - STARSHIP_X, z - STARSHIP_Z) < 54;
-  for (let i = 0; i < (software ? 620 : 2800); i++) {
+    (abs(x) < 108 && abs(z) < 122) ||
+    (abs(x - RUNWAY_X) < 56 && abs(z) < 520) ||
+    (x > 42 && x < 146 && (abs(z) < 28 || abs(abs(z) - 340) < 28)) ||
+    (x < -48 && x > -165 && abs(z - (x + 56) * 0.25) < 18) ||
+    hypot(x - STARSHIP_X, z - STARSHIP_Z) < 46;
+  for (let i = 0; i < (software ? 650 : 2800); i++) {
     const a = random() * tau,
-      d = 128 + random() ** 1.5 * 1480,
+      d = 124 + random() ** 1.48 * 1550,
       x = d * sin(a),
       z = d * cos(a),
       y = terrain(x, z);
-    if (y < water + 1.5 || y > 470 || excluded(x, z)) continue;
-    const h = random() * 12 + 4.5;
+    if (y < water + 1.6 || y > 460 || excluded(x, z)) continue;
+    const h = random() * 12.5 + 4.8;
     const pine = random() > 0.22;
     const rawG = pine
       ? new T.LatheGeometry(
@@ -943,27 +1028,27 @@ function airfield(world: T.Scene, software: boolean) {
           ],
           5,
         ).scale(h, h, h)
-      : new T.DodecahedronGeometry(h * 0.28, 0).scale(1.1, 0.9, 1.05).translate(0, h * 0.38, 0);
+      : new T.DodecahedronGeometry(h * 0.29, 0).scale(1.12, 0.9, 1.05).translate(0, h * 0.38, 0);
     const g = rawG.index ? rawG.toNonIndexed() : rawG;
     g.deleteAttribute("uv");
-    g.translate(x, y - 0.8, z);
+    g.translate(x, y - 0.9, z);
     g.computeVertexNormals();
     const c = pine
-      ? new T.Color(0x163d34).lerp(new T.Color(0x426842), random())
-      : new T.Color(0x4a6b3d).lerp(new T.Color(0x6e8544), random());
+      ? new T.Color(0x163d34).lerp(new T.Color(0x3f6b43), random())
+      : new T.Color(0x4c6e3d).lerp(new T.Color(0x748d46), random());
     const col: number[] = [];
     for (let j = 0; j < g.attributes.position.count; j++) col.push(...c.toArray());
     g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
     forest.push(g);
   }
   const mergedForest = forest.length ? mergeGeometries(forest) : null;
-  if (mergedForest) mesh(landscape, mergedForest, ground.material, [0, 0, 0]);
+  if (mergedForest) mesh(landscape, mergedForest, foliageMat, [0, 0, 0]);
 
   // Scattered alpine boulders & shoreline rocks
   const rocks: T.BufferGeometry[] = [];
-  for (let i = 0; i < (software ? 65 : 220); i++) {
+  for (let i = 0; i < (software ? 70 : 240); i++) {
     const a = random() * tau,
-      d = 175 + random() * 1100,
+      d = 165 + random() * 1150,
       x = d * sin(a),
       z = d * cos(a),
       y = terrain(x, z);
@@ -972,92 +1057,219 @@ function airfield(world: T.Scene, software: boolean) {
     const g = new T.DodecahedronGeometry(s, 0)
       .scale(1 + random() * 0.5, 0.55 + random() * 0.35, 1 + random() * 0.4)
       .rotateY(random() * tau)
-      .translate(x, y - s * 0.15, z);
-    const c = new T.Color(0x646e75).lerp(new T.Color(0x889197), random());
+      .translate(x, y - s * 0.25, z);
+    const c = new T.Color(0x646e75).lerp(new T.Color(0x8c959b), random());
     const col: number[] = [];
     for (let j = 0; j < g.attributes.position.count; j++) col.push(...c.toArray());
     g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
     rocks.push(g);
   }
-  mesh(landscape, mergeGeometries(rocks), ground.material, [0, 0, 0]);
+  const mergedRocks = rocks.length ? mergeGeometries(rocks) : null;
+  if (mergedRocks) mesh(landscape, mergedRocks, foliageMat, [0, 0, 0]);
 
-  // --- AIRFIELD INFRASTRUCTURE (Generous vertical separation + baked textures = ZERO Z-fighting!) ---
+  // --- AIRFIELD INFRASTRUCTURE (Solid foundations + explicit Y layering = ZERO Z-fighting!) ---
   const base = group(landscape);
-  // Central concrete apron slab (base top at -0.18, textured top at -0.02)
-  const apronMat = buildApronTexture(random);
-  const apron = box(base, 0x56626b, [0, -0.52, 0], 116, 0.68, 146);
-  apron.receiveShadow = true;
-  mesh(base, new T.PlaneGeometry(114, 144).rotateX(-PI / 2), apronMat, [0, -0.02, 0]);
+  // Central concrete apron: skirt top at -0.10 (bottom -0.95), textured cap cleanly at y = 0.00
+  const apronMat = buildApronTexture(random, anisotropy);
+  box(base, 0x4f5a64, [0, -0.525, 0], 116, 0.85, 146);
+  mesh(base, new T.PlaneGeometry(116, 146).rotateX(-PI / 2), apronMat, [0, 0.0, 0]);
 
-  // Taxiway connector flush between apron east edge (58) and runway west edge (105)
-  box(base, 0x3b454e, [81.5, -0.40, 0], 47, 0.78, 18);
-  box(base, 0xeab243, [81.5, 0.03, 0], 45, 0.04, 0.45);
-  // Long North-South Runway 36/18 (base top at -0.16, textured asphalt at 0.01)
-  box(base, 0x2b333a, [RUNWAY_X, -0.50, 0], 42, 0.68, 920);
-  const rwMat = buildRunwayTexture(random);
-  mesh(base, new T.PlaneGeometry(36, 900).rotateX(-PI / 2), rwMat, [RUNWAY_X, 0.01, 0]);
+  // Apron concrete curb border strips (raised 6 cm around edges, clear of east taxiway mouths)
+  for (const s of [-1, 1]) {
+    box(base, 0x7c8791, [0, 0.04, s * 73.15], 116.6, 0.14, 0.45);
+    box(base, 0x7c8791, [-58.15, 0.04, s * 36.5], 0.45, 0.14, 73);
+  }
+
+  // Dual Taxiways: Alpha (center z=0), Bravo (south z=340), Charlie (north z=-340) + connector ramp
+  const twMat = buildTaxiwayTexture(random, anisotropy);
+  // North-south parallel taxiway shoulder linking apron east side to Bravo & Charlie
+  box(base, 0x364049, [66, -0.46, 0], 16, 0.94, 696);
+  for (const sz of [-1, 1]) {
+    box(base, 0xe8ae3d, [66, 0.024, sz * 175], 0.42, 0.02, 330);
+    box(base, 0xe8ae3d, [58.6, 0.024, sz * 175], 0.26, 0.02, 330);
+    box(base, 0xe8ae3d, [73.4, 0.024, sz * 175], 0.26, 0.02, 330);
+  }
+  // Blue edge lights along parallel taxiway east shoulder
+  for (let pz = -320; pz <= 320; pz += 40) {
+    if (abs(pz) < 20) continue;
+    cylinder(base, bright(0x3ba6ff), [74.6, 0.25, pz], 0.14, 0.5, 0.14, 6);
+  }
+  for (const tz of [0, 340, -340]) {
+    const startX = tz === 0 ? 58 : 74;
+    const endX = RUNWAY_X - 21;
+    const twLen = endX - startX;
+    const twMid = (startX + endX) * 0.5;
+    box(base, 0x313a42, [twMid, -0.48, tz], twLen, 0.94, 18.5);
+    mesh(base, new T.PlaneGeometry(twLen, 18.5).rotateX(-PI / 2), twMat, [twMid, 0.015, tz]);
+    // Blue taxiway edge lights along north & south edges
+    for (let tx = startX + 4; tx <= endX - 4; tx += 12) {
+      for (const s of [-1, 1]) {
+        cylinder(base, bright(0x3ba6ff), [tx, 0.25, tz + s * 10.2], 0.16, 0.5, 0.16, 8);
+      }
+    }
+  }
+  // Long North-South Runway 36/18 (skirt top at -0.09, textured asphalt cleanly at y = 0.03)
+  box(base, 0x262e35, [RUNWAY_X, -0.5, 0], 42, 0.82, 920);
+  const rwMat = buildRunwayTexture(random, anisotropy);
+  mesh(base, new T.PlaneGeometry(38, 904).rotateX(-PI / 2), rwMat, [RUNWAY_X, 0.03, 0]);
   // Runway edge & threshold lights
   const beacons: T.Mesh[] = [];
   for (let z = -440; z <= 440; z += 55) {
     for (const s of [-1, 1]) {
       const col = abs(z) === 440 ? (z > 0 ? 0x30ff8c : 0xff4228) : 0xfff3c8;
-      cylinder(base, bright(col), [RUNWAY_X + s * 19.6, 0.38, z], 0.28, 0.76, 0.28, 8);
+      cylinder(base, dark, [RUNWAY_X + s * 19.6, 0.16, z], 0.12, 0.4, 0.12, 6);
+      oval(base, bright(col), [RUNWAY_X + s * 19.6, 0.44, z], 0.26, 0.26, 0.26, 8);
     }
   }
-  // Approach lighting bars beyond runway thresholds
+  // PAPI (Precision Approach Path Indicator) 4-light arrays on west side of both thresholds
+  for (const dir of [-1, 1]) {
+    const pz = dir * 320;
+    for (let j = 0; j < 4; j++) {
+      const px = RUNWAY_X - 24 - j * 3.1;
+      box(base, dark, [px, 0.2, pz], 1.1, 0.55, 0.9);
+      oval(base, bright(j < 2 ? 0xffffff : 0xff2c1a), [px, 0.52, pz - dir * 0.3], 0.28, 0.24, 0.16, 8);
+    }
+  }
+  // Approach lighting gantries beyond both runway thresholds (grounded legs!)
   for (const dir of [-1, 1]) {
     for (let k = 1; k <= 4; k++) {
-      const az = dir * (458 + k * 14);
+      const az = dir * (460 + k * 15);
       const ay = max(0, terrain(RUNWAY_X, az));
-      box(base, dark, [RUNWAY_X, ay + 0.3, az], 10, 0.6, 0.45);
+      box(base, dark, [RUNWAY_X, ay + 0.5, az], 10.4, 0.45, 0.45);
+      for (const sx of [-4.2, 4.2]) {
+        cylinder(base, steel, [RUNWAY_X + sx, ay * 0.5 + 0.1, az], 0.14, ay + 1.2, 0.14, 6);
+      }
       for (let j = -2; j <= 2; j++) {
-        beacons.push(oval(base, bright(0xffdf8c), [RUNWAY_X + j * 2.2, ay + 0.72, az], 0.26, 0.26, 0.26, 8));
+        beacons.push(oval(base, bright(0xffdf8c), [RUNWAY_X + j * 2.2, ay + 0.88, az], 0.26, 0.26, 0.26, 8));
       }
     }
   }
   // Apron edge lights
   for (const x of [-1, 1]) {
-    for (let j = -3; j <= 3; j++) cylinder(base, bright(0xffd274), [x * 30, 0.16, j * 10], 0.19, 0.32, 0.19, 8);
-    // 3 Detailed Hangars per side
-    for (let j = 0; j < 3; j++) {
-      const hangar = group(base, [x * (18 + j * 25), 0, x * 92]);
-      if (x > 0) hangar.rotation.y = PI;
-      box(hangar, 0xd9e2e7, [0, 4, 0], 23, 8, 15);
-      box(hangar, 0x536270, [0, 8.15, 0], 24, 0.6, 16);
-      // Roof vents & apron floodlight bar
-      for (const vx of [-7, 0, 7]) box(hangar, steel, [vx, 8.75, 0], 2.2, 0.7, 2.2);
-      box(hangar, 0x445669, [0, 3.6, 7.56], 18, 7, 0.16);
-      box(hangar, orange, [0, 7.38, 7.64], 22, 0.45, 0.18);
-      for (let k = -2; k < 3; k++) box(hangar, 0x92a5b0, [k * 4, 3.5, 7.7], 0.16, 7, 0.08);
-      box(hangar, bright(0xfff6dc), [0, 7.82, 8.1], 3.8, 0.22, 0.22);
+    for (let j = -3; j <= 3; j++) {
+      cylinder(base, bright(0xffd274), [x * 31, 0.18, j * 10], 0.18, 0.36, 0.18, 8);
     }
   }
 
-  // --- UPGRADED CONTROL TOWER WITH SPINNING RADAR & BLINKING BEACON ---
-  const tower = group(base, [-88, 0, 19]);
-  cylinder(tower, 0xcad2d4, [0, 9, 0], 3.2, 18, 2.35, 8);
-  cylinder(tower, steel, [0, 17, 0], 2.9, 2, 5.1, 8);
-  cylinder(tower, glass, [0, 19.57, 0], 4.65, 3, 5.38, 8);
-  cylinder(tower, white, [0, 21.23, 0], 5.8, 0.48, 5.8, 8);
-  cylinder(tower, orange, [0, 18, 0], 5.15, 0.45, 5.15, 8);
-  // Observation deck safety rail
-  cylinder(tower, dark, [0, 21.85, 0], 5.65, 0.08, 5.65, 8);
-  cylinder(tower, black, [0, 24.4, 0], 0.11, 6.8);
-  const radarDish = group(tower, [0, 22.8, 0]);
-  box(radarDish, white, [0, 0.35, 0], 4.6, 0.72, 0.25, 0.06);
-  box(radarDish, orange, [0, 0.35, 0.16], 1.1, 0.36, 0.1);
-  const towerBeacon = oval(tower, bright(0xff2a16), [0, 27.9, 0], 0.32, 0.32, 0.32, 10);
-
-  // --- FUEL DEPOT & WEATHER STATION ---
-  const depot = group(base, [-82, 0, 56]);
-  box(depot, 0x525d66, [0, 0.22, 0], 22, 0.45, 14);
-  for (const fx of [-5.5, 5.5]) {
-    cylinder(depot, white, [fx, 2.4, 0], 2.1, 8.6, 2.1, 20).rotation.x = PI / 2;
-    cylinder(depot, orange, [fx, 2.4, 0], 2.16, 0.9, 2.16, 20).rotation.x = PI / 2;
-    for (const sz of [-2.8, 2.8]) box(depot, steel, [fx, 0.9, sz], 3.2, 1.4, 0.6);
+  // --- AIRFIELD ACCESS ROAD (west from apron toward valley hills) ---
+  for (let i = 0; i < 16; i++) {
+    const rx = -62 - i * 11;
+    const rz = -35 + sin(i * 0.28) * 18;
+    const ry = max(0, terrain(rx, rz));
+    const seg = group(base, [rx, ry, rz]);
+    seg.rotation.y = -0.28 * cos(i * 0.28) * 1.4;
+    box(seg, 0x3b434b, [0, -0.08, 0], 13.5, 0.26, 8.2);
+    box(seg, 0xebd16d, [0, 0.06, 0], 5.5, 0.03, 0.24);
   }
-  const wxMast = group(base, [-74, 0, -28]);
-  cylinder(wxMast, white, [0, 4.5, 0], 0.1, 9);
+
+  // --- 6 DETAILED HANGARS (grounded concrete slabs extending below y=0!) ---
+  for (const x of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      const hangar = group(base, [x * (18 + j * 25), 0, x * 92]);
+      if (x > 0) hangar.rotation.y = PI;
+      // Grounded concrete foundation pad
+      box(hangar, 0x5d6872, [0, -0.18, 0], 24.4, 0.65, 16.8);
+      // Main hangar body + pitched gabled roof + ridge cap + fascia trim
+      box(hangar, 0xdce4e9, [0, 4.0, 0], 23, 8, 15);
+      box(hangar, 0x4b5a68, [0, 8.2, 0], 24.4, 0.62, 16.4);
+      const roofGeo = new T.BoxGeometry(24.4, 0.28, 8.7);
+      const rNorth = mesh(hangar, roofGeo, 0x3f4e5c, [0, 8.85, -3.95]);
+      rNorth.rotation.x = -0.14;
+      const rSouth = mesh(hangar, roofGeo, 0x465564, [0, 8.85, 3.95]);
+      rSouth.rotation.x = 0.14;
+      box(hangar, steel, [0, 9.52, 0], 24.5, 0.22, 0.55);
+      // Solid triangular gable walls closing both roof ends
+      const gableShape = new T.Shape();
+      gableShape.moveTo(-7.6, 0);
+      gableShape.lineTo(7.6, 0);
+      gableShape.lineTo(0, 1.05);
+      gableShape.closePath();
+      const gableGeo = new T.ExtrudeGeometry(gableShape, { depth: 23.0, bevelEnabled: false });
+      gableGeo.rotateY(PI / 2);
+      gableGeo.translate(-11.5, 8.42, 0);
+      mesh(hangar, gableGeo, 0xdce4e9, [0, 0, 0]);
+      // Skylight band & rooftop vents
+      box(hangar, glass, [0, 8.72, -3.1], 18, 0.14, 1.35);
+      for (const vx of [-7, 0, 7]) box(hangar, steel, [vx, 9.25, 2.2], 2.0, 0.72, 2.0);
+      // Corrugated sliding bay door + orange safety stripe
+      box(hangar, 0x3a4b5c, [0, 3.6, 7.56], 18.2, 7.0, 0.18);
+      box(hangar, orange, [0, 7.38, 7.66], 22.2, 0.45, 0.2);
+      for (let k = -2; k < 3; k++) box(hangar, 0x8ea1ad, [k * 4, 3.5, 7.7], 0.16, 7, 0.08);
+      // Side clerestory window strip + personnel door + apron floodlight bar
+      for (const sx of [-11.55, 11.55]) {
+        box(hangar, glass, [sx, 5.8, -0.5], 0.12, 1.35, 9.2);
+        box(hangar, dark, [sx, 1.25, 4.2], 0.12, 2.5, 1.1);
+      }
+      box(hangar, bright(0xfff6dc), [0, 7.86, 8.1], 4.2, 0.22, 0.22);
+      // Safety cones outside hangar apron edge
+      for (const cx of [-10.2, 10.2]) cylinder(hangar, orange, [cx, 0.35, 10.2], 0.24, 0.7, 0.05, 8);
+    }
+  }
+
+  // --- MAIN TERMINAL & OPERATIONS BUILDING (west apron edge) ---
+  const term = group(base, [-76, 0, -24]);
+  box(term, 0x5c6770, [0, -0.18, 0], 18, 0.65, 42);
+  box(term, 0xe8edf0, [0, 3.6, 0], 14, 7.2, 36);
+  // Panoramic glass concourse facing apron (+X)
+  box(term, glass, [7.06, 3.1, 0], 0.18, 5.4, 31);
+  // Window mullions
+  for (let z = -15; z <= 15; z += 5) box(term, dark, [7.18, 3.1, z], 0.16, 5.6, 0.28);
+  // Cantilevered roof canopy + aerospace orange accent fascia
+  box(term, 0x2f3c48, [1.6, 7.45, 0], 18.5, 0.72, 39.5, 0.12);
+  box(term, orange, [10.85, 7.45, 0], 0.22, 0.42, 39.2);
+  // Rooftop HVAC units
+  for (const hz of [-10, 0, 10]) box(term, steel, [-2.2, 8.2, hz], 3.2, 0.9, 4.0);
+  // Awning floodlights
+  for (const lz of [-12, 0, 12]) box(term, bright(0xfff5d6), [9.8, 7.05, lz], 0.4, 0.16, 2.6);
+
+  // --- UPGRADED CONTROL TOWER WITH SPINNING RADAR & BLINKING BEACON ---
+  const tower = group(base, [-84, 0, 22]);
+  cylinder(tower, 0x5c6770, [0, -0.18, 0], 4.8, 0.7, 4.6, 8);
+  cylinder(tower, 0xcad2d4, [0, 9.2, 0], 3.3, 18.4, 2.4, 8);
+  cylinder(tower, steel, [0, 17.2, 0], 2.95, 2.0, 5.2, 8);
+  cylinder(tower, glass, [0, 19.75, 0], 4.7, 3.1, 5.45, 8);
+  cylinder(tower, white, [0, 21.45, 0], 5.9, 0.5, 5.9, 8);
+  cylinder(tower, orange, [0, 18.2, 0], 5.25, 0.48, 5.25, 8);
+  // Observation deck safety rail + comms masts
+  cylinder(tower, dark, [0, 22.05, 0], 5.72, 0.12, 5.72, 8);
+  cylinder(tower, black, [0, 24.6, 0], 0.12, 6.8);
+  cylinder(tower, steel, [2.2, 23.4, 1.5], 0.08, 3.8);
+  const radarDish = group(tower, [0, 23.0, 0]);
+  box(radarDish, white, [0, 0.35, 0], 4.8, 0.74, 0.25, 0.06);
+  box(radarDish, orange, [0, 0.35, 0.16], 1.15, 0.38, 0.1);
+  // Dual green/white rotating airport aerodrome beacon
+  const aeroBeacon = group(tower, [2.2, 25.5, 1.5]);
+  cylinder(aeroBeacon, dark, [0, 0, 0], 0.24, 0.36, 0.24, 10);
+  oval(aeroBeacon, bright(0x2bff95), [0, 0, 0.24], 0.16, 0.16, 0.12, 8);
+  oval(aeroBeacon, bright(0xfffde6), [0, 0, -0.24], 0.16, 0.16, 0.12, 8);
+  const towerBeacon = oval(tower, bright(0xff2a16), [0, 28.1, 0], 0.34, 0.34, 0.34, 10);
+
+  // --- DOPPLER WEATHER RADAR DOME (RADOME) ---
+  const dome = group(base, [-92, 0, -52]);
+  cylinder(dome, 0x5c6770, [0, -0.18, 0], 4.4, 0.75, 4.2, 8);
+  for (const sx of [-1.8, 1.8])
+    for (const sz of [-1.8, 1.8]) rod(dome, steel, [sx, 0, sz], [sx * 0.7, 8.2, sz * 0.7], 0.22);
+  cylinder(dome, dark, [0, 8.3, 0], 2.5, 0.6, 2.8, 16);
+  oval(dome, white, [0, 10.6, 0], 3.1, 3.0, 3.1, 20);
+  oval(dome, bright(0xff2a16), [0, 13.7, 0], 0.24, 0.24, 0.24, 8);
+
+  // --- FUEL DEPOT, CONTAINMENT BERM & WEATHER STATION ---
+  const depot = group(base, [-82, 0, 56]);
+  box(depot, 0x525d66, [0, -0.1, 0], 22.8, 0.72, 14.8);
+  // Concrete containment berm walls
+  for (const s of [-1, 1]) {
+    box(depot, 0x7b858e, [0, 0.52, s * 7.1], 22.6, 0.7, 0.45);
+    box(depot, 0x7b858e, [s * 11.1, 0.52, 0], 0.45, 0.7, 14.4);
+  }
+  for (const fx of [-5.5, 5.5]) {
+    cylinder(depot, white, [fx, 2.5, 0], 2.1, 8.6, 2.1, 20).rotation.x = PI / 2;
+    cylinder(depot, orange, [fx, 2.5, 0], 2.16, 0.92, 2.16, 20).rotation.x = PI / 2;
+    for (const sz of [-2.8, 2.8]) box(depot, steel, [fx, 1.0, sz], 3.2, 1.5, 0.6);
+  }
+  // Transfer pipe bridge between tanks
+  rod(depot, steel, [-5.5, 1.4, -4.8], [5.5, 1.4, -4.8], 0.16);
+  const wxMast = group(base, [-68, 0, 40]);
+  cylinder(wxMast, white, [0, 4.4, 0], 0.11, 9.2);
   const anemo = group(wxMast, [0, 9.1, 0]);
   for (let i = 0; i < 3; i++) {
     const arm = group(anemo);
@@ -1066,7 +1278,7 @@ function airfield(world: T.Scene, software: boolean) {
     oval(arm, orange, [0.88, 0, 0], 0.14, 0.14, 0.14, 8);
   }
 
-  // --- PARKED AIRFIELD FUEL TANKER & SERVICE TRUCK ---
+  // --- GROUND SUPPORT VEHICLES (Fuel tanker, Service tug, Follow-me pickup) ---
   const truck = group(base, [-40, 0, 32]);
   box(truck, white, [0, 1.15, -2.1], 2.3, 1.85, 2.4, 0.2);
   box(truck, glass, [0, 1.55, -3.28], 1.95, 0.72, 0.12);
@@ -1076,6 +1288,47 @@ function airfield(world: T.Scene, software: boolean) {
     for (const wz of [-2.1, 0.4, 2.9])
       cylinder(truck, tire, [wx, 0.5, wz], 0.5, 0.3, 0.5, 14).rotation.z = PI / 2;
 
+  // Yellow airport follow-me pickup near apron south-east
+  const pickup = group(base, [38, 0, 42]);
+  pickup.rotation.y = -0.6;
+  box(pickup, 0xf2ba2e, [0, 0.85, 0], 1.9, 0.82, 4.4, 0.14);
+  box(pickup, 0xf2ba2e, [0, 1.48, -0.35], 1.72, 0.65, 1.9, 0.12);
+  box(pickup, glass, [0, 1.5, -1.28], 1.55, 0.52, 0.1);
+  box(pickup, orange, [0, 1.86, -0.2], 0.85, 0.14, 0.25);
+  for (const wx of [-0.95, 0.95])
+    for (const wz of [-1.35, 1.35])
+      cylinder(pickup, tire, [wx, 0.38, wz], 0.38, 0.26, 0.38, 12).rotation.z = PI / 2;
+
+  // Baggage / service tug + cart near terminal
+  const tug = group(base, [-48, 0, -24]);
+  tug.rotation.y = 0.25;
+  box(tug, orange, [0, 0.72, 0], 1.65, 0.95, 2.8, 0.12);
+  box(tug, dark, [0, 1.45, -0.2], 1.4, 0.58, 1.2);
+  box(tug, white, [0, 0.85, 3.6], 1.6, 0.82, 2.6, 0.08);
+  rod(tug, dark, [0, 0.45, 1.4], [0, 0.45, 2.3], 0.08);
+  for (const wx of [-0.82, 0.82])
+    for (const wz of [-0.85, 0.85, 2.9, 4.3])
+      cylinder(tug, tire, [wx, 0.3, wz], 0.3, 0.22, 0.3, 10).rotation.z = PI / 2;
+
+  // --- APRON FLOODLIGHT POLES & PERIMETER FENCE ---
+  for (const [lx, lz] of [
+    [-55, -62],
+    [-55, 62],
+    [55, -62],
+    [55, 62],
+  ]) {
+    cylinder(base, dark, [lx, 6.2, lz], 0.18, 12.8, 0.11, 8);
+    box(base, steel, [lx, 12.6, lz], 2.2, 0.32, 0.85);
+    box(base, bright(0xfff4d4), [lx, 12.4, lz], 1.9, 0.14, 0.55);
+  }
+  // Low safety perimeter fence along north/south behind hangars
+  for (const fz of [-106, 106]) {
+    box(base, steel, [0, 1.6, fz], 130, 0.12, 0.12);
+    for (let fx = -60; fx <= 60; fx += 15) {
+      cylinder(base, steel, [fx, 0.8, fz], 0.09, 2.0, 0.09, 6);
+    }
+  }
+
   // --- ANIMATED WINDSOCKS ---
   const socks: T.Group[] = [];
   for (const [wx, wz] of [
@@ -1083,8 +1336,8 @@ function airfield(world: T.Scene, software: boolean) {
     [29, 22],
     [RUNWAY_X - 28, 300],
   ]) {
-    cylinder(base, white, [wx, 4, wz], 0.07, 8);
-    for (let i = 0; i < 3; i++) cylinder(base, orange, [wx, 1 + i * 2.7, wz], 0.074, 1.25);
+    cylinder(base, white, [wx, 3.8, wz], 0.075, 8.4);
+    for (let i = 0; i < 3; i++) cylinder(base, orange, [wx, 1 + i * 2.7, wz], 0.08, 1.25);
     const pivot = group(base, [wx, 7.65, wz]);
     for (let k = 0; k < 4; k++) {
       cylinder(
@@ -1102,46 +1355,54 @@ function airfield(world: T.Scene, software: boolean) {
 
   // --- STARSHIP ORBITAL LAUNCH COMPLEX (West side: -118, 0, -86) ---
   const starSite = group(base, [STARSHIP_X, 0, STARSHIP_Z]);
-  // Raised octagonal concrete pad
-  cylinder(starSite, 0x5d676f, [0, -0.35, 0], 26, 0.72, 25, 8);
-  // Steel Orbital Launch Mount (OLM) with 6 legs + launch ring
-  cylinder(starSite, dark, [0, 3.6, 0], 4.8, 0.9, 4.8, 12);
+  // Raised octagonal concrete pad (grounded skirt down to -0.95)
+  cylinder(starSite, 0x5d676f, [0, -0.45, 0], 26, 0.94, 25, 8);
+  // Steel Orbital Launch Mount (OLM) with 6 legs + blast shield ring
+  cylinder(starSite, dark, [0, 3.6, 0], 4.9, 0.95, 4.9, 12);
   for (let i = 0; i < 6; i++) {
     const a = (i * tau) / 6;
-    rod(starSite, steel, [cos(a) * 6.8, 0, sin(a) * 6.8], [cos(a) * 4.5, 3.6, sin(a) * 4.5], 0.62, 0.52, 8);
+    rod(starSite, steel, [cos(a) * 6.8, -0.1, sin(a) * 6.8], [cos(a) * 4.5, 3.6, sin(a) * 4.5], 0.64, 0.52, 8);
   }
-  // Tall Lattice Integration Tower ("Mechazilla") + Chopstick Catch Arms
+  // Tall Lattice Integration Tower ("Mechazilla") + cross-bracing + Chopstick Catch Arms
   const towerM = group(starSite, [-12, 0, 0]);
   for (const sx of [-2.4, 2.4])
-    for (const sz of [-2.4, 2.4]) rod(towerM, dark, [sx, 0, sz], [sx, 72, sz], 0.36);
+    for (const sz of [-2.4, 2.4]) rod(towerM, dark, [sx, -0.2, sz], [sx, 72, sz], 0.38);
   for (let h = 6; h <= 72; h += 6) {
-    box(towerM, steel, [0, h, -2.4], 5.1, 0.32, 0.32);
-    box(towerM, steel, [0, h, 2.4], 5.1, 0.32, 0.32);
-    box(towerM, steel, [-2.4, h, 0], 0.32, 0.32, 5.1);
-    box(towerM, steel, [2.4, h, 0], 0.32, 0.32, 5.1);
+    box(towerM, steel, [0, h, -2.4], 5.1, 0.34, 0.34);
+    box(towerM, steel, [0, h, 2.4], 5.1, 0.34, 0.34);
+    box(towerM, steel, [-2.4, h, 0], 0.34, 0.34, 5.1);
+    box(towerM, steel, [2.4, h, 0], 0.34, 0.34, 5.1);
+    if (h < 72 && !software) {
+      rod(towerM, steel, [-2.4, h, 2.4], [2.4, h + 6, 2.4], 0.14);
+      rod(towerM, steel, [2.4, h, -2.4], [-2.4, h + 6, -2.4], 0.14);
+    }
   }
   // Twin Chopstick arms
-  box(towerM, dark, [6.2, 50, -3.1], 12.2, 1.8, 0.95);
-  box(towerM, dark, [6.2, 50, 3.1], 12.2, 1.8, 0.95);
+  box(towerM, dark, [6.2, 50, -3.1], 12.2, 1.85, 0.98);
+  box(towerM, dark, [6.2, 50, 3.1], 12.2, 1.85, 0.98);
   cylinder(towerM, black, [0, 76, 0], 0.14, 8);
   const starBeacon = oval(towerM, bright(0xff2a16), [0, 80.2, 0], 0.45, 0.45, 0.45, 10);
-  // Cryo Tank Farm (LOX & CH4 white vertical tanks)
+  // Cryo Tank Farm (LOX, CH4, LN2 tanks) + Water Deluge Tower + Transfer Pipe
   for (const [tx, tz] of [
     [-22, 12],
     [-22, 2],
     [-16, 17],
+    [-22, -9],
   ]) {
-    cylinder(starSite, white, [tx, 5.5, tz], 3.1, 11, 3.1, 20);
+    cylinder(starSite, white, [tx, 5.4, tz], 3.1, 11.2, 3.1, 20);
     oval(starSite, white, [tx, 11, tz], 3.1, 2.0, 3.1, 16);
-    cylinder(starSite, orange, [tx, 2.5, tz], 3.15, 0.7, 3.15, 20);
+    cylinder(starSite, orange, [tx, 2.5, tz], 3.15, 0.72, 3.15, 20);
   }
+  cylinder(starSite, steel, [-14, 14, -14], 0.7, 28, 0.7, 12);
+  oval(starSite, white, [-14, 28.5, -14], 4.2, 3.4, 4.2, 18);
+  rod(starSite, steel, [-18, 1.4, 4], [-5, 1.4, 0], 0.32);
 
-  // --- HELIPAD DISC (sits solidly at y = 0.04 above apron -0.012 with polygonOffset!) ---
+  // --- HELIPAD DISC (cleanly raised at y = 0.045 above apron y = 0.00!) ---
   const map = document.createElement("canvas"),
     size = (map.width = map.height = 1536);
   const ctx = map.getContext("2d", { willReadFrequently: true })!;
   ctx.translate(size / 2, size / 2);
-  ctx.fillStyle = "#667582";
+  ctx.fillStyle = "#62717e";
   ctx.fillRect(-768, -768, size, size);
   for (let i = -4; i <= 4; i++) {
     ctx.fillStyle = "#455561";
@@ -1168,22 +1429,19 @@ function airfield(world: T.Scene, software: boolean) {
   ctx.fillRect(-130, -39, 260, 78);
   const pixels = ctx.getImageData(0, 0, size, size);
   for (let i = 0; i < pixels.data.length; i += 4) {
-    const k = (random() - 0.5) * 32;
+    const k = (random() - 0.5) * 28;
     for (let n = 0; n < 3; n++) pixels.data[i + n] = clamp(pixels.data[i + n] + k, 0, 255);
   }
   ctx.putImageData(pixels, 0, 0);
-  const texture = new T.CanvasTexture(map);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 8;
   const padMat = new T.MeshStandardMaterial({
-    map: texture,
+    map: makeCanvasTexture(map, anisotropy),
     roughness: 0.94,
     polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
   });
   padMat.userData = { pixels: pixels.data, side: size, w: size, h: size };
-  const pad = mesh(base, new T.PlaneGeometry(1, 1).rotateX(-PI / 2), padMat, [0, 0.08, 0]);
+  const pad = mesh(base, new T.PlaneGeometry(1, 1).rotateX(-PI / 2), padMat, [0, 0.045, 0]);
 
   // --- SOFT HIGH-ALTITUDE CUMULUS CLOUD CLUSTERS (kept clear of launch corridor) ---
   const cloudGroup = group(landscape);
@@ -1218,24 +1476,42 @@ function airfield(world: T.Scene, software: boolean) {
   const mergedClouds = cloudParts.length ? mergeGeometries(cloudParts) : null;
   if (mergedClouds) mesh(cloudGroup, mergedClouds, cloudMat, [0, 0, 0]);
 
+  // Hold-short illuminated taxiway signs near Runway 36/18 mouths
+  for (const tz of [0, 340, -340]) {
+    const sx = RUNWAY_X - 24;
+    const sz = tz + 12;
+    cylinder(base, dark, [sx, 0.35, sz], 0.08, 0.7, 0.08, 6);
+    box(base, 0xd82820, [sx, 0.85, sz], 2.4, 0.75, 0.18);
+    box(base, 0xf2ca30, [sx - 1.5, 0.85, sz], 0.8, 0.75, 0.18);
+  }
+
   return (s: Flight) => {
     const padScale = s.id === 0 ? 1.57 : s.id === 1 ? 30 : s.id === 4 ? 34 : s.id === 2 ? 49 : 0.01;
     pad.visible = padScale > 1;
     pad.scale.setScalar(padScale);
     landscape.visible = s.p.y < 18500;
     radarDish.rotation.y = s.time * 1.35;
+    aeroBeacon.rotation.y = s.time * 2.1;
     anemo.rotation.y = s.time * (1.2 + s.wind.length() * 1.6);
     const blink = sin(s.time * 4.2) > 0.25;
     towerBeacon.visible = blink;
     starBeacon.visible = blink;
-    beacons.forEach((b, idx) => (b.visible = sin(s.time * 5.0 - idx * 0.4) > 0));
+    // Sequenced "rabbit" runway approach flashers
+    beacons.forEach((b, idx) => (b.visible = sin(s.time * 8.5 - idx * 0.65) > 0.45));
     const ws = s.wind.length();
     const wAng = ws > 0.1 ? Math.atan2(-s.wind.z, s.wind.x) : 0;
     socks.forEach((sk) => {
       sk.rotation.y = wAng;
       sk.rotation.z = -clamp(0.9 - ws * 0.14, 0.05, 0.9);
     });
-    cloudGroup.position.x = (s.time * 4.5) % 800 - 400;
+    cloudGroup.position.x = ((s.time * 4.5) % 800) - 400;
+    // Dynamic atmospheric fog fading & blue-shifting smoothly with altitude
+    const fog = world.fog as T.FogExp2 | null;
+    if (fog) {
+      const high = smooth(800, 14000, s.p.y);
+      fog.density = 0.00022 * (1 - 0.88 * high);
+      fog.color.setHex(0xc2dceb).lerp(new T.Color(0x284e78), high);
+    }
   };
 }
 function shade(parent: Parent) {
@@ -1243,14 +1519,20 @@ function shade(parent: Parent) {
   for (let j = 0; j < 14; j++) {
     const m = cylinder(
       shadow,
-      new T.MeshBasicMaterial({ color: 0x071523, transparent: true, opacity: 0.043, depthWrite: false }),
-      [0, j * 0.0005, 0],
+      new T.MeshBasicMaterial({
+        color: 0x071523,
+        transparent: true,
+        opacity: 0.043,
+        depthWrite: false,
+      }),
+      [0, j * 0.001, 0],
       1 - j * 0.058,
       0.0001,
       1 - j * 0.058,
       32,
     );
     m.receiveShadow = false;
+    m.renderOrder = 2;
   }
   return shadow;
 }
@@ -1261,7 +1543,7 @@ export class View {
   models: T.Group[] = [];
   animations: ((s: Flight) => void)[];
   field: (s: Flight) => void;
-  light = new T.DirectionalLight(0xfff3df, 2.25);
+  light = new T.DirectionalLight(0xfff1d6, 2.75);
   shadow = shade(this.world);
   vectors = [0xff7627, 0xed3367, 0x0dd4e9].map((color) => {
     const g = group(this.world);
@@ -1277,11 +1559,16 @@ export class View {
   dirty = true;
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new Renderer(canvas);
-    this.world.fog = new T.FogExp2(0xb7d5e5, 0.00028);
-    this.world.add(new T.HemisphereLight(0xd4edff, 0xc5b4a7, 1.72), this.light, this.light.target);
+    this.world.fog = new T.FogExp2(0xc2dceb, 0.00022);
+    this.world.add(new T.HemisphereLight(0xcbe8ff, 0x8f826e, 1.12), this.light, this.light.target);
+    if (!this.renderer.cpu) {
+      const fill = new T.DirectionalLight(0x82b8eb, 0.55);
+      fill.position.set(-1, 0.45, 0.75);
+      this.world.add(fill);
+    }
     this.light.castShadow = true;
-    this.light.shadow.mapSize.setScalar(1024);
-    this.field = airfield(this.world, !!this.renderer.cpu);
+    this.light.shadow.mapSize.setScalar(this.renderer.isSoftwareGl ? 1024 : 2048);
+    this.field = airfield(this.world, !!this.renderer.cpu, this.renderer.maxAnisotropy());
     this.animations = [
       quad,
       helicopter,
@@ -1342,7 +1629,7 @@ export class View {
   reset(id: number) {
     this.mode = 0;
     this.az = [2.59, 2.28, 2.47, 2.38, 2.25, 2.32, 2.42][id] ?? 2.4;
-    this.el = [0.12, 0.095, 0.02, 0.14, 0.12, 0.12, 0.04][id] ?? 0.12;
+    this.el = [0.16, 0.12, 0.04, 0.15, 0.13, 0.13, 0.05][id] ?? 0.12;
     this.zoom = 1;
     this.dirty = true;
   }
@@ -1367,7 +1654,7 @@ export class View {
     const center = s.p.clone();
     if (isRocket) center.addScaledVector(up.clone().applyQuaternion(s.q), s.stage ? 6.9 : 12);
     else if (isStar) center.addScaledVector(up.clone().applyQuaternion(s.q), s.stage ? 14 : 34);
-    else center.y += [0.097, 1.525, 0, 1.38, 1.88, 1.8, 0][i];
+    else center.y += [0.145, 1.565, 0, 1.43, 1.88, 1.82, 0][i];
     root.position.copy(center);
     root.quaternion.copy(s.q);
     this.animations[i](s);
@@ -1408,43 +1695,51 @@ export class View {
         );
         cam.fov = clamp((105 * radius) / cam.position.distanceTo(at) / this.zoom, 0.003, 60);
       }
-      cam.position.y = max(floor(cam.position.x, cam.position.z) + 0.12, cam.position.y);
+      cam.position.y = max(floor(cam.position.x, cam.position.z) + 0.18, cam.position.y);
       cam.lookAt(at);
     }
-    // Dynamic near plane scales gently with altitude to preserve massive Z-buffer precision (zero apron/water glitching!)
-    const baseNear = i === 0 ? 0.03 : 0.35;
-    const altNear = clamp(s.altitude * 0.025, baseNear, max(baseNear, cam.position.distanceTo(at) * 0.18));
+    // High-precision dynamic near plane eliminates Z-fighting at every altitude and zoom level
+    const camDist = cam.position.distanceTo(at);
+    const baseNear = i === 0 ? 0.06 : 0.35;
+    const altNear = clamp(
+      max(s.altitude * 0.025, camDist * 0.06),
+      baseNear,
+      max(baseNear, camDist * 0.2),
+    );
     cam.near =
       view === 3
-        ? max(0.05, cam.position.distanceTo(at) - radius * 5)
+        ? max(0.1, camDist - radius * 5)
         : view === 2
           ? baseNear
-          : max(baseNear, min(altNear, cam.position.distanceTo(at) - radius * 1.4));
-    cam.far = max(20000, cam.position.distanceTo(at) + 6000);
+          : max(baseNear, min(altNear, camDist - radius * 1.4));
+    cam.far = max(18000, camDist + 6000);
+    // Keep contact shadow cleanly above helipad (0.045), runway (0.03), and apron (0.00)
     this.shadow.visible = s.altitude < radius * 3.5 && this.mode !== 2;
     this.shadow.position.copy(s.p);
-    this.shadow.position.y += 0.06 - s.altitude;
+    this.shadow.position.y = floor(s.p.x, s.p.z) + 0.085;
     this.shadow.scale.set(radius * 0.63, 1, radius * 0.52).multiplyScalar(1 / (1 + s.altitude / radius));
     const l = this.light,
       shadow = l.shadow.camera;
-    l.position.copy(center).addScaledVector(sun, radius * 5);
+    l.position.copy(center).addScaledVector(sun, radius * 5.2);
     l.target.position.copy(center);
-    shadow.left = shadow.bottom = -radius * 2;
-    shadow.right = shadow.top = radius * 2;
+    shadow.left = shadow.bottom = -radius * 2.4;
+    shadow.right = shadow.top = radius * 2.4;
     shadow.near = 0.05;
-    shadow.far = radius * 10;
+    shadow.far = radius * 11;
     shadow.updateProjectionMatrix();
-    l.shadow.bias = -0.00035;
-    l.shadow.normalBias = 0.015 * radius;
-    const weight = s.mass * gravity(s.p.y);
+    l.shadow.bias = -0.0003;
+    l.shadow.normalBias = 0.014 * radius;
+    const weight = max(1e-6, s.mass * gravity(s.p.y));
     const forces = [s.thrust, new V(0, -weight, 0), s.drag];
     this.vectors.forEach((o, j) => {
       const f = forces[j],
-        k = f.length() / weight;
-      o.visible = this.forces && k > 0.001 && view !== 2;
+        len = f.length(),
+        k = len / weight;
+      o.visible = this.forces && k > 0.001 && len > 1e-6 && view !== 2;
+      if (!o.visible) return;
       o.position.copy(center);
       o.position.x += radius * (j - 1) * 0.17;
-      o.quaternion.setFromUnitVectors(up, f.clone().normalize());
+      o.quaternion.setFromUnitVectors(up, f.clone().divideScalar(len));
       o.scale.set(radius, radius * clamp(0.7 * k, 0.12, 1.44), radius);
     });
     this.renderer.render(this.world, cam);

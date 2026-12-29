@@ -9,6 +9,30 @@ const { sin, cos, abs, min, max, hypot, sqrt, exp } = Math;
 export const clamp = (x: number, a = 0, b = 1) => max(a, min(b, x));
 export const density = (h: number) => 1.225 * exp(-max(0, h) / 8500);
 export const gravity = (h: number) => g0 * (6371000 / (6371000 + max(h, 0))) ** 2;
+/** 1976 U.S. Standard Atmosphere approximation for temperature (K), static pressure (Pa), and speed of sound (m/s). */
+export function atmosphere(h: number) {
+  const z = max(0, h);
+  let T = 288.15;
+  let P = 101325;
+  if (z <= 11000) {
+    T = 288.15 - 0.0065 * z;
+    P = 101325 * (T / 288.15) ** 5.255877;
+  } else if (z <= 20000) {
+    T = 216.65;
+    P = 22632.06 * exp(-g0 * (z - 11000) / (287.05287 * T));
+  } else if (z <= 32000) {
+    T = 216.65 + 0.001 * (z - 20000);
+    P = 5474.889 * (T / 216.65) ** -34.163195;
+  } else if (z <= 47000) {
+    T = 228.65 + 0.0028 * (z - 32000);
+    P = 868.0187 * (T / 228.65) ** -12.20114;
+  } else {
+    T = 270.65 - 0.0028 * min(z - 47000, 24000);
+    P = max(0.01, 110.9063 * exp(-g0 * (z - 47000) / (287.05287 * 240)));
+  }
+  const speedOfSound = sqrt(1.4 * 287.05287 * max(180, T));
+  return { temperature: T, pressure: P, speedOfSound };
+}
 export const approach = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-dt / r));
 export const up = new V(0, 1, 0),
   north = new V(0, 0, -1);
@@ -260,7 +284,7 @@ export class Flight {
       this.fuel = planeSpec.maxFuel;
       this.p.set(RUNWAY_X, 0, RUNWAY_START_Z);
     } else if (id === 4) {
-      this.battery = 100;
+      this.battery = 10000;
     } else if (id === 5) {
       this.fuel = transportSpec.maxFuel;
       this.p.set(RUNWAY_X, 0, RUNWAY_START_Z);
@@ -283,7 +307,7 @@ export class Flight {
     return this.id === 3 ? planeSpec.maxFuel : this.id === 5 ? transportSpec.maxFuel : 50;
   }
   get maxBattery() {
-    return this.id === 4 ? 100 : 28;
+    return this.id === 4 ? 10000 : 28;
   }
   get mass() {
     if (this.id === 0) return 2;
@@ -304,6 +328,15 @@ export class Flight {
   }
   get airspeed() {
     return this.v.clone().sub(this.wind).length();
+  }
+  get speedOfSound() {
+    return atmosphere(this.p.y).speedOfSound;
+  }
+  get temperature() {
+    return atmosphere(this.p.y).temperature;
+  }
+  get mach() {
+    return this.airspeed / max(1, this.speedOfSound);
   }
   get pressure() {
     return 0.5 * density(this.p.y) * this.v.clone().sub(this.wind).lengthSq();
@@ -930,23 +963,29 @@ export class Flight {
     const stallFade = 1 - smooth(spec.stallRad, spec.stallRad + 0.24, abs(alpha));
     const clPost = Math.sin(2 * alpha) * 1.1;
     const cl = clamp(clLin * stallFade + clPost * (1 - stallFade), -1.25, 1.95 + 0.35 * this.flapAngle);
+    // Ground effect cushion within 1 wingspan above terrain (realistic takeoff/flare aerodynamics)
+    const wingSpan = sqrt(spec.wingArea * spec.aspect);
+    const ge = clamp(1 - this.altitude / wingSpan);
+    const geLift = 1 + 0.16 * ge * ge;
+    const geDrag = 1 - 0.38 * ge * ge;
     const cd =
       spec.cd0 +
       0.048 * this.flapAngle +
-      (cl * cl) / (Math.PI * spec.aspect * 0.82) +
+      ((cl * cl) / (Math.PI * spec.aspect * 0.82)) * geDrag +
       0.45 * (1 - stallFade);
     const qDyn = 0.5 * rho * vMagSq;
     // Lift acts perpendicular to local airflow in the body Y-Z plane; drag opposes airflow
-    const liftMag = fwd > 0.5 ? qDyn * spec.wingArea * cl : 0;
+    const liftMag = fwd > 0.5 ? qDyn * spec.wingArea * cl * geLift : 0;
     const dragMag = qDyn * spec.wingArea * cd;
     this.liftForce = liftMag;
     const flowDir = vMag > 0.5 ? new V(0, vy / vMag, -fwd / vMag) : new V(0, 0, -1);
     const liftDir = new V(0, -flowDir.z, flowDir.y); // perpendicular to flow toward +Y when flying forward
     const sideDrag = -0.5 * rho * spec.wingArea * 0.42 * vx * abs(vx);
-    // Propeller thrust with slight speed lapse
+    // Propeller thrust with slight speed lapse (and windmilling spin when gliding)
     const speedLapse = 1 / (1 + max(0, fwd) / (spec.cruiseSpeed * 2.1));
     const propThrust = this.fuel > 0 ? this.throttle * spec.maxThrust * sigma * speedLapse : 0;
-    this.propPhase = (this.propPhase + dt * (this.fuel > 0 ? 18 + 185 * this.throttle : 0)) % tau;
+    const spinRate = this.fuel > 0 ? 18 + 185 * this.throttle : fwd > 5 ? fwd * 0.9 : 0;
+    this.propPhase = (this.propPhase + dt * spinRate) % tau;
     this.power = this.fuel > 0 ? spec.maxPower * (0.04 + 0.96 * this.throttle ** 1.6) * sigma : 0;
     if (this.fuel > 0) {
       this.fuel = max(0, this.fuel - dt * spec.fuelBurn * (0.08 + 0.92 * this.throttle ** 1.3));
@@ -995,7 +1034,8 @@ export class Flight {
     this.propPhase = (this.propPhase + dt * (10 + 130 * (abs(vertCmd) * 0.5 + hypot(a.pitch, a.roll) * 0.6))) % tau;
     const watts = this.battery > 0 ? 120 + 2800 * (abs(vertCmd) + abs(a.pitch) * 0.8 + abs(a.roll) * 0.4 + abs(a.yaw) * 0.5) : 0;
     this.power = watts;
-    this.battery = max(0, this.battery - (watts * dt) / 360000);
+    // Exact SI energy balance: Wh = W * s / 3600 (10 kWh airship pack)
+    this.battery = max(0, this.battery - (watts * dt) / 3600);
     if (!this.battery && watts) {
       this.cut();
       this.note("Battery empty · drifting on helium");
@@ -1167,6 +1207,10 @@ export class Flight {
     this.airborne = false;
     this.rolling = false;
     this.cut();
+    this.brakes = this.isFixedWing;
+    this.bellyFlop = false;
+    this.flipping = false;
+    this.landingBurn = false;
     this.v.setScalar(0);
     this.w.setScalar(0);
     this.power = 0;
@@ -1254,9 +1298,9 @@ export class Flight {
           this.q
             .multiply(new Q().setFromAxisAngle(this.w.clone().divideScalar(rate), rate * dt))
             .normalize();
-        // Smooth rotation upward when pilot pulls back at takeoff speed
+        // Smooth rotation upward when pilot pulls back at takeoff speed (prevent ground tail-strike > 14°)
         const liftOffReady = fwdSpd > (this.id === 3 ? planeSpec.takeoffSpeed : transportSpec.takeoffSpeed) * 0.85;
-        if (liftOffReady && a.pitch < -0.05) {
+        if (liftOffReady && a.pitch < -0.05 && this.attitude.pitch < 0.244) {
           this.q.multiply(new Q().setFromAxisAngle(X, -a.pitch * 0.85 * dt)).normalize();
         }
         this.v.addScaledVector(acc, dt);

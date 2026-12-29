@@ -78,10 +78,10 @@ svg {
 
 header {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  padding: 0 2.2%;
+  gap: 8px;
+  padding: 0 1.6%;
   border-bottom: 1px solid #ffffff18;
   z-index: 2;
   background: #101c27;
@@ -106,7 +106,7 @@ header {
 nav,.group {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 nav {
@@ -115,6 +115,8 @@ nav {
   border: 1px solid #ffffff17;
   border-radius: 12px;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -125,9 +127,10 @@ nav button {
   background: transparent;
   color: #b1c3d0;
   height: 36px;
-  padding: 0 11px;
-  font-size: 12.5px;
-  gap: 5px;
+  padding: 0 9px;
+  font-size: 12px;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 nav svg {
@@ -1291,7 +1294,7 @@ function toggle(id: string, a: boolean) {
 const time = (seconds: number) =>
   [Math.floor(seconds / 60), Math.floor(seconds) % 60].map((x) => String(x).padStart(2, "0")).join(":");
 const pct = (x: number) => Math.round(100 * x) + "%";
-const fixed = (x: number) => (Math.abs(x) < 0.05 ? "0.0" : x.toFixed(1));
+const fixed = (x: number) => (!Number.isFinite(x) || Math.abs(x) < 0.05 ? "0.0" : x.toFixed(1));
 let timeout = 0;
 function say(message: string) {
   clearTimeout(timeout);
@@ -1424,8 +1427,8 @@ window.addEventListener("keydown", (e) => {
   if (k === "Space" || k === "Slash") e.preventDefault();
   if (e.repeat) return;
   if (commands[k]) $(commands[k]).click();
-  else if (k === "KeyP" && !pause) s.deploy();
-  else if (k === "KeyO" && !pause) s.deploySatellite();
+  else if (k === "KeyP" && !pause && !s.impact) s.deploy();
+  else if (k === "KeyO" && !pause && !s.impact) s.deploySatellite();
   else if (k === "Equal" || k === "Minus") view.magnify(k === "Equal" ? 0.82 : 1.22);
   else if (/^Digit[1-7]$/.test(k)) reset((+k[5] - 1) as Craft);
 });
@@ -1556,9 +1559,9 @@ function hud() {
         ? 780000
         : 2600000
       : id === 3
-        ? 2650
+        ? 3450
         : id === 5
-          ? 39000
+          ? 44000
           : as
             ? 24000
             : 46;
@@ -1622,13 +1625,13 @@ function hud() {
         fixed(s.satellite.period / 60) +
         " min"
       : st
-        ? "q " + fixed(s.pressure / 1000) + " kPa · Heat " + pct(s.heating)
+        ? "q " + fixed(s.pressure / 1000) + " kPa · M " + fixed(s.mach) + " · Heat " + pct(s.heating)
         : r
-          ? "q " + fixed(s.pressure / 1000) + " kPa"
+          ? "q " + fixed(s.pressure / 1000) + " kPa · M " + fixed(s.mach)
           : fw
-            ? "AoA " + fixed(s.aoa / rad) + "° · " + fixed(s.fuel) + " kg"
+            ? "AoA " + fixed(s.aoa / rad) + "° · M " + fixed(s.mach) + " · " + fixed(s.fuel) + " kg"
             : as
-              ? fixed(s.power / 1000) + " kW · B " + fixed(s.buoyancy / 1000) + " kN"
+              ? fixed(s.power / 1000) + " kW · " + fixed(s.battery / 1000) + " kWh"
               : h
                 ? fixed(s.power / 1000) + " kW · " + fixed(s.fuel) + " kg"
                 : Math.round(s.power) + " W · " + fixed(s.battery) + " Wh",
@@ -1746,7 +1749,7 @@ function hud() {
     $("result").hidden = false;
     $("result").innerHTML =
       "<h2>" +
-      (a.safe ? "Safe landing" : a.reason) +
+      (a.safe ? "Safe landing" : escapeHtml(a.reason)) +
       "</h2><p>" +
       fixed(a.down) +
       " m/s down · " +
@@ -1757,7 +1760,9 @@ function hud() {
       fixed(a.rotation) +
       "°/s spin<br>Peak " +
       fixed(s.peak) +
-      " m · " +
+      " m · Max q " +
+      fixed(s.maxQ / 1000) +
+      " kPa · " +
       time(s.elapsed) +
       '</p><button id="review">Review log</button> <button id="again" class="hot">New flight</button>';
     $("review").onclick = () => $("log").click();
@@ -1827,9 +1832,13 @@ function audioFrame() {
         ? s.rpm
         : k === 2 || k === 6
           ? s.thrust.length() / (s.stageSpecs[s.stage]?.thrust ?? 350000)
-          : s.isFixedWing
+        : s.isFixedWing
+          ? s.fuel > 0
             ? s.throttle
-            : clamp(Math.abs(s.throttle - 0.5) * 2 + Math.hypot(s.inputs.pitch, s.inputs.roll) * 0.5);
+            : 0
+          : s.battery > 0
+            ? clamp(Math.abs(s.throttle - 0.5) * 2 + Math.hypot(s.inputs.pitch, s.inputs.roll) * 0.5)
+            : 0;
   const a =
     audioOn && !pause && !s.impact && !modal.open && !document.hidden
       ? Math.sqrt(density(s.p.y) / 1.225)
@@ -1849,10 +1858,11 @@ function audioFrame() {
             ? 44 + r * 70
             : 25 + 47 * r;
   const noiseVol = [0.08, 0.23, 0.56, 0.14, 0.07, 0.24, 0.68][k] ?? 0.12;
+  const slipstream = clamp(s.airspeed / 180, 0, 0.18) * (s.airborne ? 1 : 0);
   set(vol.gain, a * r * toneVol);
   set(tone.frequency, toneFreq);
   set(lfo.frequency, 2 + 11 * r);
-  set(gain.gain, a * (r * noiseVol + 0.007 * s.wind.length()));
+  set(gain.gain, a * (r * noiseVol + slipstream + 0.007 * s.wind.length()));
   set(depth.gain, k === 1 ? 0.18 * a * r : 0);
   set(filter.frequency, k === 2 || k === 6 ? 480 + 680 * r : 350 + 528 * r);
 }
@@ -1908,7 +1918,8 @@ function save(file: string, body: string) {
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 $("source").onclick = () => {
-  const files: Record<string, string> = JSON.parse($("files").textContent!);
+  const filesEl = document.getElementById("files");
+  const files: Record<string, string> = JSON.parse(filesEl?.textContent || "{}");
   panel(
     "Project source",
     '<div class="sourceBar"><select aria-label="Source file" id="file">' +
@@ -1997,7 +2008,7 @@ function sample() {
     s.resource,
     s.wind.x,
     s.wind.z,
-    s.id === 2 ? s.stage + 1 : 0,
+    s.isRocketType ? s.stage + 1 : 0,
     s.airspeed,
     s.attitude.pitch / rad,
     s.attitude.bank / rad,
@@ -2008,7 +2019,13 @@ function sample() {
   ]);
   if (rows.length > 36000) rows.splice(0, 600);
 }
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (ch) =>
+    ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch === '"' ? "&quot;" : "&#39;",
+  );
+}
 $("log").onclick = () => {
+  const startClock = rows[0]?.[0] ?? s.time;
   panel(
     names[s.id] + " · Flight log",
     "<p>Peak <b>" +
@@ -2018,13 +2035,13 @@ $("log").onclick = () => {
       " m/s</b> · Max q <b>" +
       fixed(s.maxQ / 1000) +
       ' kPa</b></p><h3>Altitude above ground</h3><canvas id="plot" width="920" height="260"></canvas><p>' +
-      time(rows[0][0]) +
+      time(startClock) +
       " – " +
       time(s.time) +
       " · " +
       rows.length +
-      ' samples</p><button class="hot" id="csv">Save CSV</button><h3>Events since reset</h3><table>' +
-      s.events.map((e) => "<tr><td>" + time(e.time) + "</td><td>" + e.text + "</td></tr>").join("") +
+      ' samples</p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="hot" id="csv">Save CSV</button><button id="runPySim">Run Python 6-DOF sim</button></div><div id="pySimBox" style="margin-top:10px;font-size:13px;color:#b8cbd8"></div><h3>Events since reset</h3><table>' +
+      s.events.map((e) => "<tr><td>" + time(e.time) + "</td><td>" + escapeHtml(e.text) + "</td></tr>").join("") +
       "</table>",
   );
   const ctx = ($("plot") as HTMLCanvasElement).getContext("2d")!,
@@ -2049,6 +2066,49 @@ $("log").onclick = () => {
       "flight-" + names[s.id] + ".csv",
       columns + "\n" + rows.map((r) => r.map((x) => +x.toFixed(6)).join(",")).join("\n"),
     );
+  const pyBtn = $("runPySim") as HTMLButtonElement;
+  const pyBox = $("pySimBox");
+  pyBtn.onclick = async () => {
+    pyBtn.disabled = true;
+    pyBox.textContent = "Running Python 3 6-DOF simulation for " + names[s.id] + "…";
+    try {
+      const qs = new URLSearchParams({
+        vehicle: String(s.id),
+        wind: s.windEnabled ? "1" : "0",
+      });
+      const resp = await fetch("/api/simulate?" + qs.toString());
+      if (!resp.ok) throw new Error("Python service returned " + resp.status);
+      const data = await resp.json();
+      const lines = [
+        "Python 6-DOF (" + String(data.vehicle) + (s.windEnabled ? ", gusts" : ", calm") + "): ",
+        "Peak " + fixed(Number(data.peak_m)) + " m",
+        "Max speed " + fixed(Number(data.max_speed_m_s)) + " m/s",
+        "Mach " + fixed(Number(data.max_mach)),
+        "Max q " + fixed(Number(data.max_q_kpa)) + " kPa",
+        "Duration " + fixed(Number(data.elapsed_s)) + " s (" + String(data.samples) + " samples)",
+        "Touchdown " +
+          fixed(Number(data.touchdown_down_m_s ?? 0)) +
+          " m/s · " +
+          (data.landing_safe ? "Safe" : String(data.landing_reason || "Flight complete")),
+      ];
+      if (data.satellite && typeof data.satellite === "object") {
+        lines.push(
+          "LEO sat " +
+            fixed(Number(data.satellite.alt_km)) +
+            " km · " +
+            fixed(Number(data.satellite.speed_km_s)) +
+            " km/s · T " +
+            fixed(Number(data.satellite.period_min)) +
+            " min",
+        );
+      }
+      pyBox.textContent = lines.join(" · ");
+    } catch {
+      pyBox.textContent = "Run `python3 physics_sim.py --all` locally or serve via `node server.js`.";
+    } finally {
+      pyBtn.disabled = false;
+    }
+  };
 };
 // Rate changes only the number of fixed integration steps. Bound the catch-up
 // window so a suspended browser never fast-forwards through a flight.

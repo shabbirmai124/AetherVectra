@@ -6,7 +6,7 @@
 
 **Start here** — Extract the ZIP. Open [index.html](index.html) for the simulator or [README.html](README.html) for the illustrated manual. Keep the `docs` folder beside the manual. Windows users can right-click the archive, choose **Extract All**, then open the extracted folder. On macOS, double-click the archive first. A modern browser is all you need to fly.
 
-Fly a quadcopter, a utility helicopter and a recoverable two-stage rocket over a procedural mountain airfield. A fixed-step TypeScript simulation drives a Three.js scene, the two virtual sticks, the instruments, audio and the flight recorder. The site runs entirely in the browser.
+Fly a quadcopter, a utility helicopter, a recoverable two-stage rocket, a fixed-wing airplane, a helium airship, a twin-turboprop cargo transport and a Starship orbital stack over a detailed procedural mountain airfield. A fixed-step TypeScript simulation drives a Three.js scene (with WebGL 2 PBR lighting and Software 3D fallback), virtual sticks, instruments, audio and the flight recorder. A matching zero-dependency Python 6-DOF engine (`physics_sim.py`) is included and callable from **Flight log** or the command line (`python3 physics_sim.py --all`).
 
 **First flight** — Open `index.html` in a desktop browser, select **Quadcopter**, and press **T**. Wait for **Hover** near 5 m. Drag the scene to rotate the camera. Press **T** again to land, then open **Flight log**.
 

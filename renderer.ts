@@ -1,10 +1,24 @@
 // Shared sky and lighting. The software path projects the same Three.js mesh data
 // into a depth buffer on machines that cannot create a WebGL 2 context.
 import * as T from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clamp, smooth } from "./flight";
 export const sun = new T.Vector3(0.85, 1.1, -0.47).normalize();
 const fogColor = new T.Color(0xb7d5e5);
 const size = 256;
+function detectSoftwareGl() {
+  try {
+    const probe = document.createElement("canvas").getContext("webgl2");
+    if (!probe) return true;
+    const ext = probe.getExtension("WEBGL_debug_renderer_info");
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+    const gpu = String(probe.getParameter(param) ?? "");
+    probe.getExtension("WEBGL_lose_context")?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+}
 function clouds() {
   const map = new Uint8Array(size * size);
   for (let j = 0; j < size; j++)
@@ -37,7 +51,7 @@ class Sky {
   map = clouds();
   last = "";
   constructor(view: HTMLCanvasElement) {
-    this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:-3";
+    this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:-3;pointer-events:none";
     view.before(this.canvas);
   }
   draw(camera: T.PerspectiveCamera) {
@@ -66,20 +80,21 @@ class Sky {
           z = (m[2] * u + m[6] * v - m[10]) * d;
         const a = y + space * Math.sqrt(Math.max(0, (2 * h) / 6371000));
         const light = clamp(x * sun.x + y * sun.y + z * sun.z);
-        const glow = 65 * light ** 10 + 195 * light ** 530 + (light > 0.9998 ? 200 : 0);
-        const b = Math.exp(-Math.max(0, y) * 5.1);
+        const glow = 68 * light ** 10 + 185 * light ** 480 + (light > 0.99982 ? 220 : 0);
+        const b = Math.exp(-Math.max(0, y) * 5.0);
+        const warm = b * light ** 3 * 24;
         const w = 77 / (0.026 + Math.abs(y));
         const cloud = this.map[((Math.floor(z * w) & 255) << 8) + (Math.floor(x * w) & 255)] / 255;
         const f = cloud * smooth(0.02, 0.18, Math.abs(y)) * (1 - 0.68 * smooth(2200, 4500, h));
         const land = smooth(-0.006, 0.036, -a),
           line = Math.exp(-Math.abs(a) * 52);
         const star =
-          a > 0 && Math.sin((x * 4321 + z * 1234) * 19) * Math.cos(y * 9213) > 0.998 ? 160 : 0;
+          a > 0 && Math.sin((x * 4321 + z * 1234) * 19) * Math.cos(y * 9213) > 0.998 ? 165 : 0;
         const base = (1 - space) * (1 - f),
-          mist = (1 - space) * f * 249 + glow + space * star;
-        out[i++] = (24 + 186 * b) * base + mist + space * (2 + 105 * line + land * (24 + 148 * cloud));
-        out[i++] = (96 + 136 * b) * base + mist + space * (6 + 152 * line + land * (72 + 116 * cloud));
-        out[i++] = (169 + 81 * b) * base + mist + space * (17 + 205 * line + land * (108 + 105 * cloud));
+          mist = (1 - space) * f * 248 + glow + space * star;
+        out[i++] = (20 + 190 * b) * base + mist + warm + space * (2 + 105 * line + land * (24 + 148 * cloud));
+        out[i++] = (92 + 138 * b) * base + mist + warm * 0.62 + space * (6 + 152 * line + land * (72 + 116 * cloud));
+        out[i++] = (168 + 80 * b) * base + mist + warm * 0.2 + space * (17 + 205 * line + land * (108 + 105 * cloud));
         out[i++] = 255;
       }
     this.ctx.putImageData(im, 0, 0);
@@ -118,15 +133,18 @@ class Software {
   texW = 0;
   texH = 0;
   opacity = 1;
-  depthBias = 0;
+  depthBiasScale = 0;
+  depthWrite = true;
+  fogDensity = 0.00022;
+  fogCol = fogColor.clone();
   constructor(public canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d")!;
     this.frame = this.ctx.createImageData(1, 1);
   }
   resize(w: number, h: number) {
-    const ratio = Math.min(1.2, Math.sqrt(920000 / (w * h)));
-    this.canvas.width = this.width = Math.round(w * ratio);
-    this.canvas.height = this.height = Math.round(h * ratio);
+    const ratio = Math.min(1.2, Math.sqrt(920000 / Math.max(1, w * h)));
+    this.canvas.width = this.width = Math.max(1, Math.round(w * ratio));
+    this.canvas.height = this.height = Math.max(1, Math.round(h * ratio));
     this.frame = this.ctx.createImageData(this.width, this.height);
     this.depth = new Float32Array(this.width * this.height);
   }
@@ -139,6 +157,12 @@ class Software {
     );
     this.frame.data.fill(0);
     this.depth.fill(0);
+    if (scene.fog instanceof T.FogExp2) {
+      this.fogDensity = scene.fog.density;
+      this.fogCol.copy(scene.fog.color);
+    } else {
+      this.fogDensity = 0;
+    }
     const alpha: T.Mesh[] = [];
     scene.traverseVisible((o) => {
       if (!(o instanceof T.Mesh) || !this.frustum.intersectsObject(o)) return;
@@ -160,12 +184,14 @@ class Software {
     const m = this.matrix.multiplyMatrices(this.view, o.matrixWorld).elements;
     const N = this.normal.getNormalMatrix(o.matrixWorld).elements;
     const lit = !!mat.isMeshStandardMaterial;
-    this.tex = mat.userData.pixels;
+    this.tex = uv ? mat.userData.pixels : undefined;
     this.texSize = mat.userData.side ?? 0;
     this.texW = mat.userData.w ?? this.texSize;
     this.texH = mat.userData.h ?? this.texSize;
     this.opacity = mat.opacity;
-    this.depthBias = mat.polygonOffset ? -mat.polygonOffsetFactor * 0.000015 : 0;
+    this.depthWrite = mat.depthWrite !== false;
+    // Scale relative to reciprocal depth (rawQ * rawQ) so polygonOffset stays constant in world metres at all distances.
+    this.depthBiasScale = mat.polygonOffset ? -mat.polygonOffsetFactor * 0.04 : 0;
     const V = this.vertices;
     const shiny = lit ? (1 - mat.roughness) ** 2 : 0;
     const view = this.view.elements;
@@ -200,11 +226,11 @@ class Software {
           shiny *
           (Math.max(0, nx * half.x + ny * half.y + nz * half.z) ** 32 + 0.14 * Math.max(0, ny) ** 4);
       }
-      const fog = mat.fog ? 1 - Math.exp(-Math.max(0, a.z) * 0.00028) : 0;
+      const fog = mat.fog && this.fogDensity > 0 ? 1 - Math.exp(-Math.max(0, a.z) * this.fogDensity) : 0;
       const b = l * (1 - fog);
-      a.r = srgb((c ? c.getX(i) : mat.color.r) * b + s + fog * fogColor.r);
-      a.g = srgb((c ? c.getY(i) : mat.color.g) * b + s + fog * fogColor.g);
-      a.b = srgb((c ? c.getZ(i) : mat.color.b) * b + s + fog * fogColor.b);
+      a.r = srgb((c ? c.getX(i) : mat.color.r) * b + s + fog * this.fogCol.r);
+      a.g = srgb((c ? c.getY(i) : mat.color.g) * b + s + fog * this.fogCol.g);
+      a.b = srgb((c ? c.getZ(i) : mat.color.b) * b + s + fog * this.fogCol.b);
       if (this.tex) {
         a.u = uv.getX(i);
         a.v = 1 - uv.getY(i);
@@ -221,13 +247,16 @@ class Software {
         let last = c;
         for (const cur of [a, b, c]) {
           if (cur.z >= this.near !== last.z >= this.near) {
-            const w = vertex(),
-              t = (this.near - last.z) / (cur.z - last.z);
-            for (const k of ["x", "y", "r", "g", "b", "u", "v"] as const)
-              w[k] = last[k] + (cur[k] - last[k]) * t;
-            w.z = this.near;
-            this.project(w);
-            poly.push(w);
+            const dz = cur.z - last.z;
+            if (Math.abs(dz) > 1e-6) {
+              const w = vertex(),
+                t = (this.near - last.z) / dz;
+              for (const k of ["x", "y", "r", "g", "b", "u", "v"] as const)
+                w[k] = last[k] + (cur[k] - last[k]) * t;
+              w.z = this.near;
+              this.project(w);
+              poly.push(w);
+            }
           }
           if (cur.z >= this.near) poly.push(cur);
           last = cur;
@@ -263,7 +292,8 @@ class Software {
       texW = this.texW,
       texH = this.texH,
       t = this.opacity,
-      bias = this.depthBias;
+      biasScale = this.depthBiasScale,
+      writeDepth = this.depthWrite;
     for (let y = y0; y <= y1; y++) {
       // Restrict each scanline to the triangle interior before touching pixels.
       let start = x0,
@@ -284,7 +314,7 @@ class Software {
         const n = 1 - l - m;
         if (l < -0.000001 || m < -0.000001 || n < -0.000001) continue;
         const rawQ = l * a.q + m * b.q + n * c.q,
-          q = rawQ + bias,
+          q = rawQ + biasScale * rawQ * rawQ,
           i = y * W + x;
         if (q <= depth[i]) continue;
         let r = a.r * l + b.r * m + c.r * n,
@@ -311,8 +341,9 @@ class Software {
           out[j + 1] = g;
           out[j + 2] = bl;
           out[j + 3] = Math.round(outA * 255);
+          if (writeDepth && t > 0.95) depth[i] = q;
         } else {
-          depth[i] = q;
+          if (writeDepth) depth[i] = q;
           out[j] = r;
           out[j + 1] = g;
           out[j + 2] = bl;
@@ -327,14 +358,30 @@ export class Renderer {
   cpu?: Software;
   sky: Sky;
   key = "";
+  isSoftwareGl = true;
+  envReady = false;
   constructor(public canvas: HTMLCanvasElement) {
     this.sky = new Sky(canvas);
-    const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
+    this.isSoftwareGl = detectSoftwareGl();
+    const context = canvas.getContext("webgl2", {
+      antialias: !this.isSoftwareGl,
+      alpha: true,
+      depth: true,
+      powerPreference: "high-performance",
+    });
     if (context) {
       try {
-        this.gpu = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
-        this.gpu.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-        this.gpu.shadowMap.enabled = true;
+        this.gpu = new T.WebGLRenderer({
+          canvas,
+          context,
+          antialias: !this.isSoftwareGl,
+          alpha: true,
+        });
+        this.gpu.outputColorSpace = T.SRGBColorSpace;
+        this.gpu.toneMapping = T.ACESFilmicToneMapping;
+        this.gpu.toneMappingExposure = 0.98;
+        this.gpu.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(devicePixelRatio, 2));
+        this.gpu.shadowMap.enabled = !this.isSoftwareGl;
         this.gpu.shadowMap.type = T.PCFSoftShadowMap;
       } catch {
         this.gpu = undefined;
@@ -342,10 +389,25 @@ export class Renderer {
     }
     if (!this.gpu) this.cpu = new Software(canvas);
   }
+  maxAnisotropy() {
+    return this.gpu ? Math.min(8, this.gpu.capabilities.getMaxAnisotropy()) : 1;
+  }
+  ensureEnv(scene: T.Scene) {
+    if (!this.gpu || this.envReady) return;
+    this.envReady = true;
+    try {
+      const pmrem = new T.PMREMGenerator(this.gpu);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    } catch {
+      // Keep rendering cleanly without IBL if PMREM fails on a constrained GPU driver.
+    }
+  }
   render(scene: T.Scene, camera: T.PerspectiveCamera) {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
     if (!w || !h) return;
+    this.ensureEnv(scene);
     if (this.key !== w + "x" + h) {
       this.key = w + "x" + h;
       this.gpu?.setSize(w, h, false);
