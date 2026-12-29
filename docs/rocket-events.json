@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "time": 0,
+      "text": "Automatic launch",
+      "h": 0
+    },
+    {
+      "time": 0.004166666666666667,
+      "text": "Liftoff",
+      "h": 0.00011910444066365608
+    },
+    {
+      "time": 49.71666666667927,
+      "text": "Booster burnout",
+      "h": 10153.679393554095
+    },
+    {
+      "time": 49.72083333334594,
+      "text": "Booster released · stage 2 ignition",
+      "h": 10169.50229645413
+    },
+    {
+      "time": 108.49583333331682,
+      "text": "Upper burnout · coasting",
+      "h": 52088.4700484505
+    },
+    {
+      "time": 490.7874999996358,
+      "text": "Drogue opening",
+      "h": 7998.777534840235
+    },
+    {
+      "time": 644.5958333346382,
+      "text": "Main canopy opening",
+      "h": 849.703298362645
+    },
+    {
+      "time": 784.2791666697501,
+      "text": "Safe landing",
+      "h": 0
+    }
+  ],
+  "peak_m": 173597.7119698366,
+  "impact": {
+    "down": 5.658838303842852,
+    "lateral": 0,
+    "tilt": 0,
+    "rotation": 0,
+    "water": false,
+    "safe": true,
+    "reason": "Within limits"
+  }
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>AetherVectra Studio • Spool &amp; Burn</title>
+    <!-- STYLES -->
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div class="brand"><svg viewBox="0 0 44 38"><path d="M0 34 19 3h7L8 34Zm13 0L28 9l15 25H32l-4-8h-2l-4 8Z"/><path fill="#fff" d="m0 22 7-11h6L6 22Z"/></svg><span>AetherVectra</span></div>
+        <nav aria-label="Vehicles">
+          <button data-id="0" class="on" title="Quadcopter (1)"><i data-i="quad"></i>Quadcopter</button>
+          <button data-id="1" title="Helicopter (2)"><i data-i="heli"></i>Helicopter</button>
+          <button data-id="2" title="Two-stage rocket (3)"><i data-i="rocket"></i>Rocket</button>
+          <button data-id="3" title="Electric airplane (4)"><i data-i="plane"></i>Airplane</button>
+          <button data-id="4" title="Helium airship (5)"><i data-i="ship"></i>Airship</button>
+          <button data-id="5" title="Electric car (6)"><i data-i="car"></i>EV</button>
+        </nav>
+        <div class="group">
+          <button id="wind" class="toggle" aria-pressed="false" title="Toggle wind (G)" aria-label="Wind"><i data-i="wind"></i><span>Wind</span></button>
+          <button id="audio" class="toggle square" aria-pressed="false" title="Toggle sound (M)" aria-label="Sound"><i data-i="mute"></i></button>
+          <button id="source" title="Source code (C)" aria-label="Source code"><i data-i="source"></i><span>Code</span></button>
+          <button id="help" aria-label="Flight guide" title="Flight guide (?)"><i data-i="book"></i><span>Guide</span></button>
+        </div>
+      </header>
+      <main>
+        <canvas id="view" aria-label="Side view of aircraft above an alpine airfield"></canvas>
+        <section class="panel" id="data" aria-label="Flight instruments">
+          <div class="tag" id="quantity"><i data-i="mount"></i> Altitude</div>
+          <div class="big"><span id="alt">0.0</span><small id="aunit">m</small></div>
+          <div class="rule"></div>
+          <div class="metric"><span id="vLabel">Vertical</span><b id="vy"></b></div>
+          <div class="metric"><span id="hLabel">Horizontal</span><b id="vx"></b></div>
+          <div class="metric"><span id="bLabel">Pitch</span><b id="pitch"></b></div>
+          <div class="rule"></div>
+          <div class="metric">Wind<b id="wx"></b></div>
+          <div class="metric">Density<b id="rho"></b></div>
+        </section>
+        <div id="status"><i id="dot"></i><span id="statusText">On pad</span><span id="timer">T+ 00:00</span></div>
+        <div id="toast" role="status"></div>
+        <section class="panel" id="system" aria-label="Vehicle systems">
+          <div class="resource"><div class="tag" id="resLabel"></div><b id="res"></b></div>
+          <div class="track"><i id="bar"></i></div>
+          <div class="resource"><div class="tag" id="powerLabel"></div><b id="power"></b></div>
+          <div class="track"><i id="tbar"></i></div>
+          <div class="rule" style="margin:0 0 11px"></div>
+          <div id="mode"></div>
+          <div id="aux"></div>
+          <div id="trend">
+            <div class="metric"><span id="peakLabel">Peak altitude</span><b id="peak">0.0 m</b></div>
+            <canvas id="trace" width="340" height="64" aria-label="Altitude over the last 30 seconds"></canvas>
+          </div>
+        </section>
+        <div id="timeTools" class="tools">
+          <button id="pause" class="square" title="Pause or resume (K)" aria-label="Pause or resume"></button>
+          <select id="speed" aria-label="Simulation speed" title="Simulation speed">
+            <option value=".25">¼×</option>
+            <option value=".5">½×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+            <option value="16">16×</option>
+            <option value="32">32×</option>
+          </select>
+          <i class="vline"></i><button id="reset" title="Reset (R)" aria-label="Reset"><i data-i="reset"></i><span>Reset</span></button>
+        </div>
+        <div id="cameraTools" class="tools" aria-label="Camera">
+          <button id="dim" aria-pressed="true" title="Toggle 3D view (V)"><i data-i="cube"></i>3D</button>
+          <button id="cameraHome" aria-label="Center camera" title="Center camera (Home)"><i data-i="hold"></i></button>
+        </div>
+        <div id="viewTools" class="tools"><button id="forces" aria-pressed="false" class="toggle" title="Show force vectors (F)" aria-label="Force vectors"><i data-i="force"></i><span>Forces</span></button><i class="vline"></i><button id="log" title="Flight log (L)" aria-label="Flight log"><i data-i="graph"></i><span id="logLabel">Flight log</span></button></div>
+        <div id="result" role="status" hidden></div>
+      </main>
+      <footer>
+        <div class="stickbox"><div class="stick" id="lx" role="slider" aria-labelledby="leftLabel" aria-orientation="vertical" tabindex="0" aria-valuemin="0" aria-valuemax="100"><i class="ticks"></i><div class="knob" id="lk"></div></div>
+        <div class="stickinfo"><span class="tag" id="leftLabel">Throttle</span><strong id="leftNum">0%</strong><div class="keys"><kbd>W</kbd><kbd>S</kbd></div></div></div>
+        <div class="controls">
+          <button title="Primary action (T)" id="go"></button>
+          <button id="action"></button>
+          <button id="cut" title="Zero power (X)">Cut power <kbd>X</kbd></button>
+        </div>
+        <div class="stickbox" id="rightBox"><div class="stickinfo"><span class="tag" id="rightLabel">Pitch</span><strong id="rightNum">0%</strong><div class="keys"><kbd>A</kbd><kbd>D</kbd></div></div>
+        <div class="stick" id="rx" role="slider" aria-labelledby="rightLabel" tabindex="0" aria-valuemin="-100" aria-valuemax="100"><i class="ticks"></i><div class="knob" id="rk"></div></div></div>
+      </footer>
+    </div>
+    <dialog id="modal" aria-labelledby="title"><div class="dhead"><h2 id="title"></h2><button class="square" id="close" aria-label="Close"><i data-i="close"></i></button></div><article id="body"></article></dialog>
+    <!-- SCRIPTS -->
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "aethervectra-3d",
+  "private": true,
+  "version": "3.1.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit --strict --target ES2022 --lib ES2022,DOM,DOM.Iterable,DOM.AsyncIterable --module ESNext --moduleResolution Bundler --skipLibCheck simulator.ts checks.ts",
+    "test": "npm run check && node build.mjs --test",
+    "build": "npm run check && node build.mjs",
+    "docs": "node illustrate.mjs",
+    "verify": "npm test && npm run build && npm run docs"
+  },
+  "dependencies": {
+    "three": "0.174.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.80",
+    "@types/three": "0.174.0",
+    "esbuild": "0.25.5",
+    "marked": "15.0.12",
+    "typescript": "5.8.3"
+  }
+}

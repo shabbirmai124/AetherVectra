@@ -1,0 +1,470 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AetherVectra · Flight manual</title><style>body{max-width:980px;margin:auto;padding:2rem 6%;background:#fbfcff;color:#162d3e;font:17px/1.6 system-ui,sans-serif}img{display:block;width:100%;height:auto;border-radius:12px}h1,h2,h3{line-height:1.2;color:#102638}h2{margin-top:2.1em;border-top:2px solid #e7edf0;padding-top:1.2rem}a{color:#07599f}pre{background:#102638;color:white;border-radius:12px;padding:1em;overflow:auto}table{display:block;overflow:auto;border-collapse:collapse;font-size:.93em}td,th{padding:.5em .85em;border:1px solid #cfdae0}th{background:#142d3f;color:white}tr:nth-child(even){background:#eef4f6}code{overflow-wrap:anywhere}blockquote{margin:1rem 0;border-left:4px solid #ff854d;padding-left:1rem}@media print{img,table,pre{break-inside:avoid}h2,h3{break-after:avoid}}</style><body><h1>AetherVectra 3D</h1>
+<p><img src="docs/cover.png" alt="The quadcopter on the mountain airfield launch pad"></p>
+<p><strong>Version 3.1.0</strong> · TypeScript · Three.js · 240 Hz physics · Offline playback</p>
+<p><strong>Start here</strong> — Extract the ZIP. Open <a href="index.html">index.html</a> for the simulator or <a href="README.html">README.html</a> for the illustrated manual. Keep the <code>docs</code> folder beside the manual. Windows users can right-click the archive, choose <strong>Extract All</strong>, then open the extracted folder. On macOS, double-click the archive first. A modern browser is all you need to fly.</p>
+<p>Fly a quadcopter, a utility helicopter and a recoverable two-stage rocket over a procedural mountain airfield. A fixed-step TypeScript simulation drives a Three.js scene, the two virtual sticks, the instruments, audio and the flight recorder. The site runs entirely in the browser.</p>
+<p><strong>First flight</strong> — Open <code>index.html</code> in a desktop browser, select <strong>Quadcopter</strong>, and press <strong>T</strong>. Wait for <strong>Hover</strong> near 5 m. Drag the scene to rotate the camera. Press <strong>T</strong> again to land, then open <strong>Flight log</strong>.</p>
+<p>These are fictional aircraft with simplified, tunable engineering models. Use this project for learning, visualization and controller experiments. It has no interface to real flight hardware. The parameters and flight envelopes have no certification or experimental validation.</p>
+<h2>Get the code</h2>
+<p>If you have the standalone HTML file, open it and select <strong>Code</strong>. Choose <strong>Save project</strong> if your browser offers it and select an empty folder. This exports the 11 files required to build the simulator and regenerate the manual. Run <code>npm ci</code> and <code>npm run verify</code> in this folder to recreate the HTML and illustrations. The full ZIP already includes them. Otherwise, choose each filename in the list and use <strong>Save file</strong>. Keep the names and extensions unchanged. You can also save the individual source files directly into one directory.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What to change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>flight.ts</code></td>
+<td>Forces, moments, environment, vehicle parameters, control laws and contact detection</td>
+</tr>
+<tr>
+<td><code>instruments.ts</code></td>
+<td>Cockpit attitude indicator, pitch scale and bank angles</td>
+</tr>
+<tr>
+<td><code>illustrate.mjs</code></td>
+<td>Reproducible aircraft renders, altitude chart, numerical data and offline manual</td>
+</tr>
+<tr>
+<td><code>scene.ts</code></td>
+<td>Aircraft geometry, world, moving parts, shadows and camera modes</td>
+</tr>
+<tr>
+<td><code>renderer.ts</code></td>
+<td>Procedural sky, WebGL 2 setup and software triangle renderer</td>
+</tr>
+<tr>
+<td><code>simulator.ts</code></td>
+<td>Page layout, CSS, controls, sound, gauges, recorder and source viewer</td>
+</tr>
+<tr>
+<td><code>checks.ts</code></td>
+<td>Repeatable numerical checks and complete vehicle flights</td>
+</tr>
+<tr>
+<td><code>build.mjs</code></td>
+<td>Bundle generation, source embedding and test runner</td>
+</tr>
+<tr>
+<td><code>package.json</code></td>
+<td>npm commands and direct dependencies</td>
+</tr>
+<tr>
+<td><code>package-lock.json</code></td>
+<td>Exact dependency tree for npm ci</td>
+</tr>
+<tr>
+<td><code>README.md</code></td>
+<td>This guide</td>
+</tr>
+</tbody></table>
+<h3>Additional files in the archive</h3>
+<ul>
+<li><code>START-HERE.txt</code> is a short startup checklist. <code>README.html</code> is an offline reading copy of this manual.</li>
+<li><code>docs/</code> contains eight PNG illustrations, the <a href="docs/rocket-flight.csv">flight samples</a>, <a href="docs/rocket-events.json">event log</a> and <a href="docs/tests.txt">test transcript</a>.</li>
+<li><code>THREE-LICENSE.txt</code> preserves the notice for the library distributed inside the application. <code>.gitignore</code> excludes installed modules, duplicate build output and local environment files.</li>
+</ul>
+<p>The generated <code>index.html</code> includes the compiled app, the 11 readable project files and the Three.js license. You can keep it alongside the source for GitHub Pages. Rebuilding replaces it. Edit the TypeScript files and rebuild whenever you change the code or this document.</p>
+<h2>Build and run locally</h2>
+<p>Install <a href="https://nodejs.org/">Node.js</a> with npm. Node 24 was used for the verification build. The first dependency installation needs internet access. In a terminal, open the folder containing <code>package.json</code> and run the following commands.</p>
+<pre><code class="language-sh">node --version
+npm --version
+npm ci
+npm run verify
+</code></pre>
+<ul>
+<li><p><code>npm ci</code> installs the locked versions of Three.js, the type declarations, TypeScript, esbuild, Marked and the native Canvas package used to generate illustrations.</p>
+</li>
+<li><p><code>npm run check</code> runs the TypeScript compiler in strict mode with no emitted files.</p>
+</li>
+<li><p><code>npm test</code> type-checks the app and runs the flight checks in Node without a browser.</p>
+</li>
+<li><p><code>npm run build</code> type-checks and writes identical copies to <code>index.html</code> and <code>dist/index.html</code>. The second directory is ready for static hosting.</p>
+</li>
+<li><p><code>npm run docs</code> simulates new flights and produces the illustrated HTML manual and its local assets. It requires the platform-specific Canvas dependency installed by npm. It does not need a browser or a GPU.</p>
+</li>
+<li><p><code>npm run verify</code> runs the tests, build and documentation pipeline in order. The included test transcript records this release. To replace it after code changes, run <code>npm test &gt; docs/tests.txt</code> after generating the folder. Keep npm optional dependencies enabled so the platform binaries are available.</p>
+</li>
+</ul>
+<p>Double-click the generated HTML file or serve the output locally with Python 3 if you prefer an HTTP origin.</p>
+<pre><code class="language-sh">python -m http.server 8080 --bind 127.0.0.1 --directory dist
+</code></pre>
+<p>On Windows, <code>py -m http.server 8080 --bind 127.0.0.1 --directory dist</code> also works with the Python launcher. Visit <a href="http://127.0.0.1:8080/">localhost</a> and stop the server with Ctrl+C. No backend, API keys, asset downloads or login are needed to fly.</p>
+<h2>Push to your own GitHub repository</h2>
+<ol>
+<li>Install <a href="https://git-scm.com/">Git</a>. Sign in to <a href="https://github.com/">GitHub</a> and create an empty repository named <code>AetherVectra</code>. Leave the initial README, license and ignore file unselected for this procedure.</li>
+<li>Open a terminal in the local folder. Run the checks and build above. For a new local repository, run the following commands. If the directory already has a Git history, keep it and skip initialization. Inspect the current branch and remotes first.</li>
+<li>Substitute your account or organization for <code>YOUR-USERNAME</code>. Review the staged files before committing. Set your Git user name and email if Git requests them.</li>
+</ol>
+<pre><code class="language-sh">git init -b main
+git add README.md package.json package-lock.json build.mjs
+git add flight.ts renderer.ts scene.ts simulator.ts instruments.ts checks.ts index.html
+git add .gitignore illustrate.mjs README.html START-HERE.txt THREE-LICENSE.txt docs
+git status --short
+git diff --cached --stat
+git commit -m &quot;Build AetherVectra 3D flight simulator&quot;
+git remote add origin https://github.com/YOUR-USERNAME/AetherVectra.git
+git remote -v
+git push -u origin main
+</code></pre>
+<p>Use your own authenticated Git client. Keep credentials outside the repository. The explicit file list leaves <code>node_modules/</code> and the duplicate <code>dist/</code> output untracked. The included <code>.gitignore</code> also excludes them. If an origin already exists, review it with <code>git remote -v</code>. If the remote contains work, clone it first and integrate your files without force-pushing.</p>
+<p>For subsequent changes, run the following commands from the same folder. Review <code>git status</code> for any new files that should be added explicitly.</p>
+<pre><code class="language-sh">npm run verify
+git add -u
+git status
+git commit -m &quot;Update flight simulation and rebuild site&quot;
+git push
+</code></pre>
+<h3>Optional GitHub Pages deployment</h3>
+<ol>
+<li>Confirm that the repository&#39;s <code>main</code> branch has <strong>index.html</strong> at its root.</li>
+<li>In the repository, open <strong>Settings → Pages</strong>. Under <strong>Build and deployment</strong>, choose <strong>Deploy from a branch</strong>, then select <strong>main</strong> and <strong>/(root)</strong>. Save the setting.</li>
+<li>Check the Pages deployment in <strong>Actions</strong> and use the site URL shown in <strong>Settings → Pages</strong>. For a normal project repository the URL usually follows <code>https://YOUR-USERNAME.github.io/AetherVectra/</code>.</li>
+<li>Test a hard reload, aircraft switching and assisted takeoff at that URL. Pages serves the committed build. Each change needs a fresh build and a commit of <code>index.html</code>.</li>
+</ol>
+<p>Choose hosting visibility deliberately. Anyone with access to the page can read the embedded source and README. Check the repository&#39;s Pages eligibility and organizational policy before enabling it. No deployment is performed by the build scripts.</p>
+<p>GitHub documentation covers <a href="https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github">adding an existing project</a> and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site">configuring the Pages publishing source</a>.</p>
+<h2>Pilot controls</h2>
+<p>Choose a vehicle with the top tabs. Switching aircraft and Reset both start a new run and clear that run&#39;s recorder. Save a CSV first if you want to keep your data. The wind setting carries over. The time multiplier resets to 1×.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Keyboard or mouse</th>
+<th>Standard gamepad</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Select drone, helicopter or rocket</td>
+<td>1, 2, 3</td>
+<td>Use the tabs</td>
+</tr>
+<tr>
+<td>Raise or lower throttle or collective</td>
+<td>W / S</td>
+<td>Left stick up / down</td>
+</tr>
+<tr>
+<td>Yaw left / right</td>
+<td>Q / E</td>
+<td>Left stick left / right</td>
+</tr>
+<tr>
+<td>Pitch forward / back</td>
+<td>↑ / ↓</td>
+<td>Right stick up / down</td>
+</tr>
+<tr>
+<td>Roll left / right</td>
+<td>A / D or ← / →</td>
+<td>Right stick left / right</td>
+</tr>
+<tr>
+<td>Primary assistance or new flight</td>
+<td>T</td>
+<td>A / bottom</td>
+</tr>
+<tr>
+<td>Secondary action</td>
+<td>Space</td>
+<td>X / left</td>
+</tr>
+<tr>
+<td>Cut thrust or lower collective</td>
+<td>X</td>
+<td>B / right</td>
+</tr>
+<tr>
+<td>Request parachute</td>
+<td>P</td>
+<td>X after separation</td>
+</tr>
+<tr>
+<td>Cycle cameras</td>
+<td>V</td>
+<td>Y / top</td>
+</tr>
+<tr>
+<td>Orbit or zoom</td>
+<td>Drag / pinch / wheel / + or −</td>
+<td>Use the scene</td>
+</tr>
+<tr>
+<td>Toggle gusts</td>
+<td>G</td>
+<td>Left bumper</td>
+</tr>
+<tr>
+<td>Toggle force arrows</td>
+<td>F</td>
+<td>Right bumper</td>
+</tr>
+<tr>
+<td>Pause or resume</td>
+<td>K</td>
+<td>Start</td>
+</tr>
+<tr>
+<td>Reset selected aircraft</td>
+<td>R</td>
+<td>Back / Select</td>
+</tr>
+<tr>
+<td>Sound</td>
+<td>M</td>
+<td>Use the speaker icon</td>
+</tr>
+<tr>
+<td>Flight log, source, guide</td>
+<td>L, C, ?</td>
+<td>Use the toolbar</td>
+</tr>
+</tbody></table>
+<p>Touch and mouse sticks accept both axes. Use two fingers on separate sticks for simultaneous control. The vertical left axis changes the power setting over time. Releasing it leaves power at the new value. The other axes spring to neutral. The number beside the right stick is the combined steering deflection, capped at 100%.</p>
+<p>For a physical gamepad, connect it and press a button with the browser focused. The app reads the first controller with the standard browser mapping. There is a 14% stick dead zone. Some browsers require a secure origin such as localhost or HTTPS. A disconnect pauses an airborne flight. Physical controller behavior depends on the device mapping.</p>
+<p>Select <strong>Orbit</strong> for free rotation, <strong>Chase</strong> for a heading-aligned camera, <strong>Pilot</strong> for an onboard view, or <strong>Tower</strong> for a fixed ground camera with tracking zoom. The rocket&#39;s onboard camera looks toward the ground. The force overlay is available in external views. Orange indicates thrust, pink indicates weight and cyan indicates drag. Lengths are relative to weight and capped for readability.</p>
+<p>The flight guide, log and code dialogs suspend integration while open. Time acceleration from ¼× to 32× increases the number of fixed physics steps per frame. Use 1× or slower for manual control. Low frame rates can slow simulated time because catch-up is capped at 0.38 seconds of wall time per frame.</p>
+<h3>Read the pilot display</h3>
+<p><img src="docs/pilot.png" alt="Helicopter pitch ladder with a right bank"></p>
+<p>Press <strong>V</strong> twice from Orbit. The orange marker is fixed to the aircraft. White lines move with the attitude. The zero line represents level flight, dashed marks show negative pitch, and the instrument shows body pitch and bank in degrees. This is a compact attitude indicator. The rocket camera points down while the indicator continues to measure the vehicle body frame. At high pitch angles yaw and bank become ambiguous.</p>
+<ul>
+<li><strong>Altitude AGL</strong> measures clearance above the surface. <strong>Vertical</strong> is signed climb speed. <strong>Ground</strong> measures horizontal speed over the terrain.</li>
+<li><strong>Heading</strong> is measured clockwise from north. <strong>Tilt</strong> is the total deviation from upright. A craft can have nonzero tilt with zero bank if it is pitched forward.</li>
+<li><strong>Wind</strong> shows the gust speed. Airspeed is the magnitude of velocity relative to the wind. The CSV contains both wind components and airspeed.</li>
+<li>The right panel switches between battery and thrust, fuel and rotor speed, or active-stage fuel and thrust. The rocket&#39;s <strong>q</strong> is dynamic pressure in kilopascals.</li>
+</ul>
+<h2>Fly each vehicle</h2>
+<h3>Quadcopter</h3>
+<p><img src="docs/quadcopter.png" alt="Virtual quadcopter holding five metres at about 19.6 newtons"></p>
+<ul>
+<li>Press <strong>T</strong> on the pad for an assisted climb to 5 m. Assistance holds horizontal position as well as altitude. Press <strong>T</strong> during Hover to descend. A manual stick command cancels the position controller.</li>
+<li>In stabilized mode, increase throttle beyond 54% for manual liftoff. Return to 46–54% to capture height. Below the band the controller requests descent. Zero commands a motor shutdown.</li>
+<li>Press <strong>Space</strong> for Acro. This mode commands body rates. Releasing the stick damps the rate while the craft retains its tilt. Use small inputs. Ideal level hover in still sea-level air requires about 43% direct thrust.</li>
+<li><strong>T</strong> in manual flight captures the current position and height with stabilization. Once Hover appears, press <strong>T</strong> to land.</li>
+</ul>
+<h3>Helicopter</h3>
+<p><img src="docs/helicopter.png" alt="Helicopter hover above the airfield with the main rotor at 382 rpm"></p>
+<ul>
+<li>The governor starts at reset. <strong>T</strong> waits for 95% nominal rotor speed, then requests a climb toward 12 m. Press it again in Hover to land.</li>
+<li>W and S change collective. The governor tries to maintain approximately 382 rpm while the collective changes blade loading. Cyclic tilts the rotor disc. Yaw is controlled by tail-rotor torque.</li>
+<li><strong>X</strong> lowers collective. <strong>Space</strong> toggles the engine. The rotor retains angular momentum when the engine stops. Start with assisted flight to see how much collective near-level hover requires at different heights.</li>
+</ul>
+<h3>Two-stage rocket</h3>
+<p><img src="docs/rocket.png" alt="Booster in powered ascent above the airfield"></p>
+<ul>
+<li><strong>T</strong> on the pad starts the automatic sequence. The booster drops at burnout, the upper stage ignites and the craft coasts after propellant runs out. Use 16× or 32× for the long coast and descent.</li>
+<li><strong>Space</strong> on the pad ignites in manual mode. Use W and S for throttle, pitch and roll for steering, and Q and E for axial rotation. The attitude controller requests an upright orientation when tilt commands return to neutral. Control authority depends on available thrust and gas.</li>
+<li><strong>T</strong> while airborne toggles automatic sequencing until recovery. An early manual separation above 20 m discards the remaining booster propellant. <strong>Space</strong> with the booster attached requests separation. After separation, <strong>Space</strong> or <strong>P</strong> requests recovery.</li>
+<li>The drogue requires descent, 100–8,000 m above ground and dynamic pressure at most 16 kPa. The main canopy opens automatically after drogue inflation, at or below 850 m and below 1.8 kPa. Allow enough height for inflation. During recovery <strong>T</strong> switches between normal and accelerated descent.</li>
+</ul>
+<p><img src="docs/upper-stage.png" alt="Upper stage above the atmospheric horizon"></p>
+<h3>Reproduce the recovery flight</h3>
+<p><img src="docs/recovery.png" alt="Upper stage under its fully inflated main canopy"></p>
+<p>Start the rocket with no wind and press <strong>T</strong> immediately after Reset. The reference run below uses zero pilot input. Your T+ time is counted from liftoff, so the last decimal can differ from a log timestamp. Use 32× during the long coast and return to 1× near the ground.</p>
+<p><img src="docs/trajectory.png" alt="Altitude versus elapsed time with separation, burnout and both recovery events marked"></p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th align="right">Approximate simulation time</th>
+<th>What to observe</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Booster release</td>
+<td align="right">49.72 s</td>
+<td>The mass falls as the upper motor starts.</td>
+</tr>
+<tr>
+<td>Upper burnout</td>
+<td align="right">108.50 s</td>
+<td>Thrust reaches zero. Upward velocity carries the stage higher.</td>
+</tr>
+<tr>
+<td>Peak</td>
+<td align="right">About 269.5 s</td>
+<td>At 173.60 km the vertical speed passes through zero.</td>
+</tr>
+<tr>
+<td>Drogue deployment</td>
+<td align="right">490.79 s</td>
+<td>Pressure is within limits and height crosses below 8 km.</td>
+</tr>
+<tr>
+<td>Main deployment</td>
+<td align="right">644.60 s</td>
+<td>Height falls below 850 m. Drag grows as the canopy inflates.</td>
+</tr>
+<tr>
+<td>Ground contact</td>
+<td align="right">784.28 s</td>
+<td>Normal speed is about 5.66 m/s.</td>
+</tr>
+</tbody></table>
+<p>The documentation uses actual software-rendered 3D frames with captions added by the illustration script. The interactive app adds buttons and instruments. The plot uses the provided CSV, with samples every half second and an additional touchdown sample. The JSON event list records each transition and the landing result. The live recorder has a higher sampling rate.</p>
+<h2>Model and units</h2>
+<p>Distances are metres, time is seconds, mass is kilograms and angles inside the equations use radians. The world uses positive X east, positive Y up and negative Z north. The body-to-world quaternion rotates local thrust into world coordinates. The velocity is measured in the world frame and angular rates are body-local. AGL means height above the terrain or water directly beneath the vehicle. Peak height uses the fixed launch datum.</p>
+<p>The solver runs at 240 Hz. For each substep it samples wind, updates actuator states, computes force and torque, integrates angular rates, applies a normalized quaternion increment, and updates velocity before position. These are the principal equations in <code>flight.ts</code>.</p>
+<pre><code class="language-text">relative air velocity     u = velocity − wind
+air density               ρ = 1.225 exp(−max(h, 0) / 8500)
+gravity                   g = 9.80665 (6371000 / (6371000 + max(h, 0)))²
+dynamic pressure          q = ½ ρ |u|²
+drag                      D = −½ ρ CdA |u| u
+world acceleration        a = (R T + D) / mean_mass − g up
+body angular acceleration α = I⁻¹ (τ − ω × (I ω))
+rotor moment              τ = r × F + reaction torque
+rocket mass flow          consumed mass / step = thrust × step time / exhaust speed
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Vehicle</th>
+<th>Model choices</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Quadcopter</td>
+<td>2 kg, 28 Wh, four independently lagged motors, 11.5 N each at sea level, 0.18 m X and Z offsets. Squared motor speed generates thrust and cubic speed estimates shaft power. Differential thrust and counter-rotation generate moments.</td>
+</tr>
+<tr>
+<td>Helicopter</td>
+<td>1,150 kg dry plus 50 kg fuel. An 80 m² effective disc, shaft inertia, torque-limited governor, induced power, axial inflow, ground effect and cyclic lag drive the rotor model. A trimmed tail rotor counters engine torque.</td>
+</tr>
+<tr>
+<td>Rocket</td>
+<td>Booster dry and propellant masses are 4,200 and 12,000 kg. Upper stage starts with 1,188 kg dry, 3,600 kg propellant and 12 kg control gas. Thrust is capped at 350 and 98 kN respectively. Mass decreases as fuel burns. The bounded gimbal and gas jets supply moments.</td>
+</tr>
+</tbody></table>
+<p>At separation, spring impulses conserve linear momentum and give a 3 m/s relative speed along the craft axis. The contact reference advances 14 m from the booster nozzle to the upper nozzle. Expect a corresponding change in recorded position. The debris object follows its own gravity and drag trajectory. Dropping the booster changes the mass and approximate inertia. The drogue and main increase effective drag area progressively over two and four seconds.</p>
+<h3>How attitude changes drag</h3>
+<p>The helicopter and rocket interpolate between axial and broadside effective drag areas. For air-relative velocity <strong>u</strong> and the rotated body-up unit vector <strong>n</strong>, the axial weight is <code>w = (n · u)² / |u|²</code>. The effective area is <code>CdA = w × axial + (1 − w) × broadside</code>. With zero airspeed, drag vanishes and the solver avoids division by zero. The helicopter uses 2.3 and 1.65 m². The full rocket uses 4.2 and 42 m², and the upper stage uses 2.1 and 20 m². Parachutes contribute an additional effective area. The quadcopter uses a constant 0.11 m².</p>
+<p>The rotor model uses thrust normal to the rotor disc. A small motor lag separates pilot commands from actual rotor speed. The helicopter governor has both torque and power limits. After separation, the rocket simulator tracks the booster centre and upper nozzle separately. The illustration positions each part relative to its own orientation.</p>
+<h3>Touchdown</h3>
+<p>The solver evaluates contact at a single reference point against a continuous height field. Velocity is decomposed into components normal and tangent to the surface. Tilt is relative to its normal. A water contact or any exceeded limit ends the run as an impact. These are game thresholds.</p>
+<table>
+<thead>
+<tr>
+<th>Vehicle</th>
+<th align="right">Normal descent</th>
+<th align="right">Tangential speed</th>
+<th align="right">Tilt</th>
+<th align="right">Angular speed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Quadcopter</td>
+<td align="right">2.0 m/s</td>
+<td align="right">2.5 m/s</td>
+<td align="right">16°</td>
+<td align="right">65°/s</td>
+</tr>
+<tr>
+<td>Helicopter</td>
+<td align="right">2.2 m/s</td>
+<td align="right">3.0 m/s</td>
+<td align="right">12°</td>
+<td align="right">35°/s</td>
+</tr>
+<tr>
+<td>Rocket</td>
+<td align="right">7.0 m/s</td>
+<td align="right">9.0 m/s</td>
+<td align="right">23°</td>
+<td align="right">40°/s</td>
+</tr>
+</tbody></table>
+<p>The landing card reports contact speeds before the state is stopped. The last CSV row records the stopped state and retains the four measured contact values in dedicated columns. Open <strong>Flight log</strong> to see altitude history, peak speed, maximum dynamic pressure and events. The log samples at 10 Hz, keeping approximately the latest hour. Event times start at reset. The T+ instrument starts at liftoff. The CSV includes position, velocity, orientation, body rates, controls, forces, mass, pressure, wind, remaining resource fraction and active stage. The quaternion order is x, y, z, w. Angular rates are rad/s.</p>
+<h3>Flight recorder reference</h3>
+<table>
+<thead>
+<tr>
+<th>CSV columns</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>time_s</code>, <code>altitude_agl_m</code>, <code>east_m</code>, <code>up_m</code>, <code>south_m</code></td>
+<td>Elapsed time from reset, terrain clearance and world position</td>
+</tr>
+<tr>
+<td><code>vx_ms</code>, <code>vy_ms</code>, <code>vz_ms</code>, <code>airspeed_ms</code></td>
+<td>World velocity components and wind-relative speed in m/s</td>
+</tr>
+<tr>
+<td><code>heading_deg</code>, <code>tilt_deg</code>, <code>pitch_deg</code>, <code>bank_deg</code></td>
+<td>Angles in degrees, with heading in the range 0 to less than 360</td>
+</tr>
+<tr>
+<td><code>omega_x</code> through <code>omega_z</code>, <code>quat_x</code> through <code>quat_w</code></td>
+<td>Body angular rate in radians per second and unit quaternion</td>
+</tr>
+<tr>
+<td><code>throttle</code>, <code>pitch</code>, <code>roll</code>, <code>yaw</code></td>
+<td>Normalized control requests, including assistance when active</td>
+</tr>
+<tr>
+<td><code>thrust_N</code>, <code>drag_N</code>, <code>mass_kg</code>, <code>dynamic_Pa</code></td>
+<td>Force magnitudes in newtons, current mass and pressure</td>
+</tr>
+<tr>
+<td><code>resource_fraction</code>, <code>wind_x</code>, <code>wind_z</code>, <code>stage</code></td>
+<td>Remaining active resource from 0 to 1, wind in m/s and stage number, zero for rotorcraft</td>
+</tr>
+<tr>
+<td><code>contact_down_ms</code>, <code>contact_lateral_ms</code>, <code>contact_tilt_deg</code>, <code>contact_spin_dps</code></td>
+<td>Final contact measurements. Earlier samples contain zero in these columns.</td>
+</tr>
+</tbody></table>
+<h3>Accuracy and scope</h3>
+<p>This simulator uses a local flat reference frame with altitude-dependent gravity and a single exponential atmosphere. Wind is deterministic. Drag areas, diagonal inertias, actuator response and available power are approximations. It omits blade-element aerodynamics, vortex-ring modeling, airframe deformation, compressible-flow drag curves, thermal loads, orbital motion and detailed variable-inertia effects. The rocket&#39;s control gas and parachute restoring torques are simplified. The camera and high-altitude horizon are visual approximations.</p>
+<p>The terrain mesh is sampled for rendering. The collision function evaluates the continuous terrain separately, so small differences can appear on steep slopes. Trees, buildings, tower, flags and detached debris are scenery. The finite scenery covers the launch area. A long horizontal flight may leave the visible terrain. Touchdown freezes the run. The code does not simulate skid suspension, ground roll or structural damage.</p>
+<p>For background reading see <a href="https://vnav.mit.edu/material/06-Control1-notes.pdf">MIT flight control notes</a>, the <a href="https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook">FAA Helicopter Flying Handbook</a>, and NASA Glenn on <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/">drag</a> and <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/rocket-control/">rocket control</a>. The aircraft parameters and landing limits are project choices.</p>
+<h2>Verification and maintenance</h2>
+<p>The 33 checks cover gravity and atmosphere, drag, ground contact, battery loss, rotor response, pitch, roll and yaw for each craft, staging momentum, recovery locks, unsafe touchdowns and six full assisted flights. The last six runs start assistance immediately at reset. Each rotorcraft receives its landing command at simulation time 18 s. All use the default integration step.</p>
+<table>
+<thead>
+<tr>
+<th>Reproducible calm-air run</th>
+<th align="right">Peak above launch datum</th>
+<th align="right">Touchdown normal speed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Quadcopter</td>
+<td align="right">5.05 m</td>
+<td align="right">0.48 m/s</td>
+</tr>
+<tr>
+<td>Helicopter</td>
+<td align="right">12.48 m</td>
+<td align="right">0.47 m/s</td>
+</tr>
+<tr>
+<td>Rocket</td>
+<td align="right">173.60 km</td>
+<td align="right">5.66 m/s</td>
+</tr>
+</tbody></table>
+<p>These numbers are regression references for the implemented model. Real aircraft can behave differently. For controller changes, start with one parameter, run <code>npm test</code>, rebuild the site and compare a new CSV with the previous flight.</p>
+<h3>Changes in this release</h3>
+<ul>
+<li>Helicopter camera framing follows the airframe when it turns. Tower location stays fixed during rocket staging.</li>
+<li>The booster tumbles about its own centre. The upper stage and canopy attachment follow the vehicle axis.</li>
+<li>Empty rocket tanks reject throttle, canopy recovery suppresses pilot thrust and contact clears stale drag and torque.</li>
+<li>Two-finger zoom and pointer tracking support touch screens. Pilot mode adds an angular reference.</li>
+<li>Ten additional tests cover attitude signs, broadside drag, staging geometry, lockouts, gust repeatability and other controller behavior.</li>
+</ul>
+<h3>How to test changes</h3>
+<p>A browser smoke test should include all aircraft, manual override, pause, reset, gusts, camera switching, force arrows, source display and CSV export. When changing rendering code, confirm that a calm 2 kg drone hovering at 5 m displays about 19.6 N even with arrows enabled. Renderer code must clone state vectors before normalizing them.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>Blank preview</strong> — Save the HTML locally and open it with JavaScript enabled in a full browser. A file preview may block scripts. The browser must support modern JavaScript and Canvas 2D.</li>
+<li><strong>Slow graphics</strong> — Check the renderer at the bottom of <strong>Guide</strong>. WebGL 2 uses hardware rendering when available. Software 3D shares the meshes and uses a CPU depth buffer with simpler shadows, fewer trees and limited resolution. A smaller window can help.</li>
+<li><strong>Missing source files</strong> — Check that the 11 project filenames match the table and are together. On Windows, enable visible filename extensions to catch accidental names such as <code>flight.ts.txt</code>.</li>
+<li><strong>Old changes on Pages</strong> — Rebuild, check that the new root HTML was committed, confirm the deployment completed, then reload without cache.</li>
+<li><strong>No sound</strong> — Select the speaker with a click or tap. Audio starts after a user interaction and fades with air density.</li>
+<li><strong>Controller drift</strong> — Disconnect the gamepad to isolate it. Adjust the dead zone in <code>inputs()</code> if necessary and rebuild.</li>
+</ul>
+<p>The app uses <a href="https://threejs.org/">Three.js</a> under the MIT license. Its notice is included in the generated HTML. No external textures, music or model files are needed. Choose an appropriate license for your own project before inviting redistribution.</p>
+</body></html>

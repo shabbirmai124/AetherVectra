@@ -1,0 +1,43 @@
+AetherVectra 3D 3.1.0
+Node 24.24.0  |  npm test  |  TypeScript strict mode
+
+PASS Sea-level atmosphere and altitude trends
+PASS Gravity, drag direction and acceleration at zero speed
+PASS Ground reaction and unpowered flight
+PASS Quad rotor mixing, power and shutoff
+PASS Helicopter spool, collective and governor coast
+PASS Quadcopter responds to roll
+PASS Quadcopter responds to pitch
+PASS Quadcopter responds to yaw
+PASS Helicopter responds to roll
+PASS Helicopter responds to pitch
+PASS Helicopter responds to yaw
+PASS Rocket responds to roll
+PASS Rocket responds to pitch
+PASS Rocket responds to yaw
+PASS Separation lock and 3D linear momentum balance
+PASS Manual canopy altitude and pressure locks
+PASS Tilt, lateral speed and spin can each fail a soft landing
+PASS Pilot takes over from hold and throttle rate is time-based
+PASS Bank, pitch and heading use pilot sign conventions
+PASS Rocket axial and broadside drag use different areas
+PASS Stage split preserves the upper bell and booster centre in a bank
+PASS Spent stage rejects residual throttle
+PASS Chute locks out thrust and stick requests
+PASS Landing preserves impact speed and clears stale forces
+PASS Fuel depletion switches off the helicopter governor
+PASS Quad altitude capture is released after throttle cut
+PASS Deterministic gusts and force response
+  Peak 5.05 m, touchdown 0.48 m/s
+PASS Quadcopter full flight in calm air
+  Peak 12.48 m, touchdown 0.47 m/s
+PASS Helicopter full flight in calm air
+  Peak 173597.71 m, touchdown 5.66 m/s
+PASS Rocket full flight in calm air
+  Peak 5.03 m, touchdown 0.47 m/s
+PASS Quadcopter full flight with gusts
+  Peak 12.48 m, touchdown 0.47 m/s
+PASS Helicopter full flight with gusts
+  Peak 173417.82 m, touchdown 5.45 m/s
+PASS Rocket full flight with gusts
+33 checks passed

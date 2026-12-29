@@ -1,0 +1,75 @@
+PASS Quad stays on pad with wind 
+PASS Quad · gentle landing 
+PASS Quad · fast descent 
+PASS Quad · side impact 
+PASS Quad · excessive tilt 
+PASS Quad · excessive rotation 
+PASS Helicopter stays on pad with wind 
+PASS Helicopter · gentle landing 
+PASS Helicopter · fast descent 
+PASS Helicopter · side impact 
+PASS Helicopter · excessive tilt 
+PASS Helicopter · excessive rotation 
+PASS Rocket stays on pad with wind 
+PASS Rocket · gentle landing 
+PASS Rocket · fast descent 
+PASS Rocket · side impact 
+PASS Rocket · excessive tilt 
+PASS Rocket · excessive rotation 
+PASS Quad holds height 30.013 m
+PASS Hover thrust balances weight 19.613 N
+PASS Right command increases left thrust 
+PASS Stabilize levels the airframe 
+PASS Acro retains tilt 
+PASS Battery depletion 
+PASS Rotor startup 95.4% at 6 s
+PASS Fuel depletion and rotor coast 0.864 rated
+PASS Airflow sustains a descending rotor 
+PASS Ground effect ends at 8 m 
+PASS Full stack mass 
+PASS Propellant flow 20758.62 kg
+PASS Low separation lock 
+PASS Gimbal changes attitude 
+PASS Separation balances momentum 
+PASS Finite gas supply 
+PASS Burnout removes thrust 
+PASS Thin air lock 
+PASS Minimum altitude lock 
+PASS Ascent lock 
+PASS Pressure lock 
+PASS Drag halves with half density 
+PASS Wind starts smoothly 
+PASS Free fall at 100 km 
+PASS Quad full flight · calm 0.52 m/s down
+PASS Helicopter full flight · calm 0.51 m/s down
+PASS Rocket full flight · calm 5.66 m/s down
+PASS Quad full flight · wind 0.51 m/s down
+PASS Helicopter full flight · wind 0.51 m/s down
+PASS Rocket full flight · wind 5.65 m/s down
+PASS Rocket with half time step 9.99 m peak difference
+PASS Airplane · calm · cruise 
+PASS Airplane · calm · arrival 2387.4 m traveled horizontally
+PASS Airship · calm · cruise 
+PASS Airship · calm · arrival 0.0 m traveled horizontally
+PASS EV · calm · cruise 
+PASS EV · calm · arrival 552.2 m traveled horizontally
+PASS Airplane · gusts · cruise 
+PASS Airplane · gusts · arrival 2510.2 m traveled horizontally
+PASS Airship · gusts · cruise 
+PASS Airship · gusts · arrival 0.0 m traveled horizontally
+PASS EV · gusts · cruise 
+PASS EV · gusts · arrival 552.5 m traveled horizontally
+PASS Stall warning above critical angle 
+PASS Buoyancy equals displaced air weight 
+PASS Sport acceleration exceeds Eco 
+PASS Regeneration stays below kinetic energy 
+PASS Parked car resists gusts 
+PASS Empty booster cannot restart 
+PASS Chute blocks steering input 
+All 68 physics checks passed.
+Six flight summaries match the PDF.
+Telemetry schema and vehicle-specific readings passed.
+All six recordings passed cadence, contact, finite-value and input checks.
+Portable HTML is current and contains all 20 scripts.
+Complete HTML export matches the portable build byte for byte.
+Cockpit selection, pause, keyboard, pointer release and EV controls passed.

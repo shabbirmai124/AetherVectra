@@ -1,0 +1,25 @@
+AetherVectra 3D   /   3.1.0
+
+1. Extract the entire ZIP before opening the project.
+2. Double-click index.html to open the simulator in a modern web browser.
+3. Choose Quadcopter and press T. When Hover appears, press T again to land.
+4. Try Helicopter and wait for the rotor to spool up. Press T to take off.
+5. Choose Rocket and press T for automatic launch, staging and recovery.
+   Use the speed menu for the long coast. R restarts the current vehicle.
+
+V cycles the cameras. K pauses. Press ? to see the full controls.
+Sound is optional and starts muted.
+
+For the illustrated offline manual, open README.html beside this file.
+Keep the docs folder next to README.html so the pictures load.
+README.md is the version for GitHub.
+
+The flight simulation uses fictional, simplified aircraft parameters.
+The included HTML already runs without installing anything.
+For development, use Node.js 24 and run these commands in this folder.
+
+npm ci
+npm run verify
+
+The first installation needs internet access. The build includes no credentials,
+external asset dependencies or real aircraft interface.
