@@ -3,7 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { Script } from 'node:vm';
-import assemblePage from '../src/assemble.js';
+
+const assemblePage = new Script(
+  readFileSync(new URL('../src/assemble.js', import.meta.url), 'utf8') + '\nassemblePage;',
+  { filename: 'src/assemble.js' }
+).runInNewContext();
 
 export const root = new URL('../', import.meta.url);
 const typed = file => file.replace(/\.js$/, '.ts');

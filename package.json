@@ -1,16 +1,21 @@
 {
   "name": "aethervectra-3d",
+  "description": "Interactive 3D flight physics simulator with a quadcopter, helicopter, and two-stage recoverable rocket over a procedural mountain airfield.",
   "private": true,
   "version": "3.1.0",
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit --strict --target ES2022 --lib ES2022,DOM,DOM.Iterable,DOM.AsyncIterable --module ESNext --moduleResolution Bundler --skipLibCheck simulator.ts checks.ts",
+    "lint": "npm run check",
     "test": "npm run check && node build.mjs --test",
     "build": "npm run check && node build.mjs",
+    "dev": "node server.js",
+    "start": "node server.js",
     "docs": "node illustrate.mjs",
     "verify": "npm test && npm run build && npm run docs"
   },
   "dependencies": {
+    "express": "^5.3.0",
     "three": "0.174.0"
   },
   "devDependencies": {

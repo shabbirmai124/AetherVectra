@@ -291,14 +291,24 @@ class Software {
         }
         const j = i * 4;
         if (t < 1) {
-          r = r * t + out[j] * (1 - t);
-          g = g * t + out[j + 1] * (1 - t);
-          bl = bl * t + out[j + 2] * (1 - t);
-        } else depth[i] = q;
-        out[j] = r;
-        out[j + 1] = g;
-        out[j + 2] = bl;
-        out[j + 3] = 255;
+          const dstA = out[j + 3] / 255;
+          const outA = t + dstA * (1 - t);
+          if (outA > 0) {
+            r = (r * t + out[j] * dstA * (1 - t)) / outA;
+            g = (g * t + out[j + 1] * dstA * (1 - t)) / outA;
+            bl = (bl * t + out[j + 2] * dstA * (1 - t)) / outA;
+          }
+          out[j] = r;
+          out[j + 1] = g;
+          out[j + 2] = bl;
+          out[j + 3] = Math.round(outA * 255);
+        } else {
+          depth[i] = q;
+          out[j] = r;
+          out[j + 1] = g;
+          out[j + 2] = bl;
+          out[j + 3] = 255;
+        }
       }
     }
   }
@@ -312,11 +322,16 @@ export class Renderer {
     this.sky = new Sky(canvas);
     const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
     if (context) {
-      this.gpu = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
-      this.gpu.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-      this.gpu.shadowMap.enabled = true;
-      this.gpu.shadowMap.type = T.PCFSoftShadowMap;
-    } else this.cpu = new Software(canvas);
+      try {
+        this.gpu = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+        this.gpu.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+        this.gpu.shadowMap.enabled = true;
+        this.gpu.shadowMap.type = T.PCFSoftShadowMap;
+      } catch {
+        this.gpu = undefined;
+      }
+    }
+    if (!this.gpu) this.cpu = new Software(canvas);
   }
   render(scene: T.Scene, camera: T.PerspectiveCamera) {
     const w = this.canvas.clientWidth,

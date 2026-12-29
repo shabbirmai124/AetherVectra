@@ -16,6 +16,13 @@ if (test) {
   );
 } else {
   const read = (file) => readFile(file, "utf8");
+  const readOptional = async (file) => {
+    try {
+      return await read(file);
+    } catch {
+      return null;
+    }
+  };
   const names = [
     "flight.ts",
     "scene.ts",
@@ -29,14 +36,20 @@ if (test) {
     "package-lock.json",
     "README.md",
   ];
-  const files = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await read(n)])));
-  const license = await read("node_modules/three/LICENSE");
+  const entries = await Promise.all(names.map(async (n) => [n, await readOptional(n)]));
+  const files = Object.fromEntries(entries.filter(([, content]) => content !== null));
+  const license = (await readOptional("node_modules/three/LICENSE")) ?? (await read("THREE-LICENSE.txt"));
   const data = JSON.stringify(files).replaceAll("<", "\\u003c");
   const js = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+  const description =
+    "Interactive 3D flight physics simulator with a quadcopter, helicopter, and two-stage recoverable rocket over a procedural mountain airfield.";
   const page = [
     '<!doctype html><html lang="en"><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
     "<title>AetherVectra | 3D flight studio</title>",
+    `<meta name="description" content="${description}">`,
+    '<meta property="og:title" content="AetherVectra | 3D flight studio">',
+    `<meta property="og:description" content="${description}">`,
     "<!-- Three.js\n" + license + "-->",
     "<body><noscript>Enable JavaScript to fly.</noscript>",
     '<script type="application/json" id="files">' + data + "</script>",
