@@ -9,8 +9,8 @@
     "lint": "npm run check",
     "test": "npm run check && node build.mjs --test",
     "build": "npm run check && node build.mjs",
-    "dev": "node server.js",
-    "start": "node server.js",
+    "dev": "node dist/server.mjs",
+    "start": "node dist/server.mjs",
     "docs": "node illustrate.mjs",
     "verify": "npm test && npm run build && npm run docs"
   },

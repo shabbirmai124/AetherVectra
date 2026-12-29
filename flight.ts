@@ -1025,7 +1025,6 @@ export class Flight {
     const buoy = this.mass * g * (0.985 + 0.025 * sigma);
     this.buoyancy = buoy;
     const vertCmd = this.battery > 0 && this.throttle > 0.01 ? (this.throttle - 0.5) * 2 : 0;
-    const netBuoy = buoy - this.mass * g;
     const vertTrim = this.battery > 0 ? vertCmd * 3200 - this.v.y * 420 : 0;
     // Subtle pitch/roll tilt drives twin side vectored ducted thrusters for majestic directional motion
     const att = this.attitude;

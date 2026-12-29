@@ -1,7 +1,7 @@
 // Shared sky and lighting. The software path projects the same Three.js mesh data
 // into a depth buffer on machines that cannot create a WebGL 2 context.
 import * as T from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { buildOutdoorEnvironment } from "./effects";
 import { clamp, smooth } from "./flight";
 export const sun = new T.Vector3(0.85, 1.1, -0.47).normalize();
 const fogColor = new T.Color(0xb7d5e5);
@@ -356,16 +356,15 @@ class Software {
 export class Renderer {
   gpu?: T.WebGLRenderer;
   cpu?: Software;
-  sky: Sky;
+  sky?: Sky;
   key = "";
   isSoftwareGl = true;
   envReady = false;
   constructor(public canvas: HTMLCanvasElement) {
-    this.sky = new Sky(canvas);
     this.isSoftwareGl = detectSoftwareGl();
     const context = canvas.getContext("webgl2", {
       antialias: !this.isSoftwareGl,
-      alpha: true,
+      alpha: false,
       depth: true,
       powerPreference: "high-performance",
     });
@@ -375,11 +374,11 @@ export class Renderer {
           canvas,
           context,
           antialias: !this.isSoftwareGl,
-          alpha: true,
+          alpha: false,
         });
         this.gpu.outputColorSpace = T.SRGBColorSpace;
         this.gpu.toneMapping = T.ACESFilmicToneMapping;
-        this.gpu.toneMappingExposure = 0.98;
+        this.gpu.toneMappingExposure = 1.08;
         this.gpu.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(devicePixelRatio, 2));
         this.gpu.shadowMap.enabled = !this.isSoftwareGl;
         this.gpu.shadowMap.type = T.PCFSoftShadowMap;
@@ -387,7 +386,10 @@ export class Renderer {
         this.gpu = undefined;
       }
     }
-    if (!this.gpu) this.cpu = new Software(canvas);
+    if (!this.gpu) {
+      this.sky = new Sky(canvas);
+      this.cpu = new Software(canvas);
+    }
   }
   maxAnisotropy() {
     return this.gpu ? Math.min(8, this.gpu.capabilities.getMaxAnisotropy()) : 1;
@@ -396,12 +398,33 @@ export class Renderer {
     if (!this.gpu || this.envReady) return;
     this.envReady = true;
     try {
-      const pmrem = new T.PMREMGenerator(this.gpu);
-      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmrem.dispose();
+      scene.environment = buildOutdoorEnvironment(this.gpu, sun);
     } catch {
       // Keep rendering cleanly without IBL if PMREM fails on a constrained GPU driver.
     }
+  }
+  afterDraw(cb: () => void, schedule: (fn: () => void, ms: number) => number): void {
+    if (!this.gpu || !this.isSoftwareGl) {
+      schedule(cb, 0);
+      return;
+    }
+    const gl = this.gpu.getContext() as WebGL2RenderingContext;
+    if (!gl.fenceSync) {
+      schedule(cb, 80);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      const state = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
+      if (state === gl.UNSIGNALED) {
+        schedule(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        schedule(cb, 80);
+      }
+    };
+    schedule(poll, 5);
   }
   render(scene: T.Scene, camera: T.PerspectiveCamera) {
     const w = this.canvas.clientWidth,
@@ -416,9 +439,10 @@ export class Renderer {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    this.sky.draw(camera);
-    if (this.gpu) this.gpu.render(scene, camera);
-    else {
+    if (this.gpu) {
+      this.gpu.render(scene, camera);
+    } else {
+      this.sky?.draw(camera);
       scene.updateMatrixWorld();
       this.cpu!.draw(scene, camera);
     }

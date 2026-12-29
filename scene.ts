@@ -19,8 +19,23 @@ import {
   STARSHIP_Z,
 } from "./flight";
 import { Renderer, sun } from "./renderer";
+import { createTextureLibrary, type TextureLibrary } from "./textures";
+import {
+  AtmosphericSkyDome,
+  ParticleFX,
+  createPlasmaMaterial,
+  createPlumeShader,
+  enhanceWaterMaterial,
+} from "./effects";
 const { sin, cos, max, min, PI, abs, hypot } = Math,
   V = T.Vector3;
+// Pre-allocated scratch helpers to keep the render loop GC-free.
+const _center = new V(),
+  _at = new V(),
+  _axis = new V(),
+  _tmp = new V(),
+  _tmp2 = new V(),
+  _invQ = new T.Quaternion();
 type Parent = T.Object3D;
 type Point = [number, number, number];
 type Paint = T.Material | number;
@@ -32,14 +47,32 @@ const white = 0xf6f9fa,
 const gloss = (color: number, roughness = 0.3, metalness = 0.12) =>
   new T.MeshStandardMaterial({ color, roughness, metalness });
 const bright = (color: number) => new T.MeshBasicMaterial({ color });
-const glass = gloss(0x13354c, 0.06, 0.55),
-  lens = gloss(0x065587, 0.03, 0.45),
-  stainless = gloss(0xd4dce2, 0.22, 0.86),
-  chrome = gloss(0xeaf0f5, 0.14, 0.94),
-  heatTile = gloss(0x161b21, 0.86, 0.08),
-  tire = gloss(0x17191c, 0.94, 0.02),
-  goldFoil = gloss(0xe0aa32, 0.26, 0.9),
-  solarCell = gloss(0x143c7a, 0.16, 0.52);
+const glass = new T.MeshPhysicalMaterial({
+    color: 0x0f2d42,
+    roughness: 0.05,
+    metalness: 0.15,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    reflectivity: 0.95,
+    envMapIntensity: 1.35,
+  }),
+  lens = new T.MeshPhysicalMaterial({
+    color: 0x065587,
+    roughness: 0.03,
+    metalness: 0.35,
+    clearcoat: 1.0,
+    envMapIntensity: 1.5,
+  }),
+  tire = gloss(0x17191c, 0.94, 0.02);
+// Assigned per View instance from procedural PBR TextureLibrary before building geometry.
+let texLib: TextureLibrary;
+let stainless: T.Material,
+  chrome: T.Material,
+  heatTile: T.Material,
+  goldFoil: T.Material,
+  solarCell: T.Material;
+let updateWaterShader: ((time: number) => void) | null = null;
+let engineGlowLight: T.PointLight | null = null;
 const paints = new Map<number, T.Material>();
 function paint(c: Paint) {
   if (typeof c !== "number") return c;
@@ -87,19 +120,19 @@ function fan(parent: Parent, r: number, blades: number, chord: number) {
     box(leaf, black, [r * 0.4, 0, 0], r * 0.8, chord * 0.16, chord, chord * 0.06);
     box(leaf, orange, [r * 0.83, 0, 0], r * 0.065, chord * 0.16, chord * 0.94);
   }
-  const blur = cylinder(
+  const blur = mesh(
     parent,
-    new T.MeshBasicMaterial({ color: 0x2b3843, transparent: true, opacity: 0.15, depthWrite: false }),
-    [0, 0, 0],
-    r,
-    0.001,
-    r,
-    48,
+    new T.CircleGeometry(r, 48).rotateX(-PI / 2),
+    texLib.rotorBlur,
+    [0, 0.002, 0],
   );
+  blur.receiveShadow = false;
+  blur.renderOrder = 3;
   return (phase: number, speed: number) => {
     g.rotation.y = phase;
-    blur.visible = speed > 0.2;
-    g.visible = speed < 0.45 || r > 1;
+    blur.rotation.y = -phase * 0.35;
+    blur.visible = speed > 0.18;
+    g.visible = speed < 0.48 || r > 1;
   };
 }
 function prop(parent: Parent, r: number, blades: number, chord: number) {
@@ -111,20 +144,14 @@ function prop(parent: Parent, r: number, blades: number, chord: number) {
     box(a, black, [r * 0.48, 0, 0], r * 0.84, chord, chord * 0.18, chord * 0.06);
     box(a, orange, [r * 0.86, 0, 0], r * 0.12, chord * 0.92, chord * 0.19);
   }
-  const blur = cylinder(
-    parent,
-    new T.MeshBasicMaterial({ color: 0x2d3a46, transparent: true, opacity: 0.18, depthWrite: false }),
-    [0, 0, 0],
-    r,
-    0.01,
-    r,
-    36,
-  );
-  blur.rotation.x = PI / 2;
+  const blur = mesh(parent, new T.CircleGeometry(r, 40), texLib.propBlur, [0, 0, 0]);
+  blur.receiveShadow = false;
+  blur.renderOrder = 3;
   return (phase: number, speed: number) => {
     g.rotation.z = phase;
-    blur.visible = speed > 0.18;
-    g.visible = speed < 0.7;
+    blur.rotation.z = -phase * 0.3;
+    blur.visible = speed > 0.16;
+    g.visible = speed < 0.72;
   };
 }
 // Build a reusable detailed orbital satellite with unfolding solar wings & parabolic dish
@@ -239,8 +266,8 @@ function quad(parent: Parent) {
   return (s: Flight) => fans.forEach((f) => f(s));
 }
 function helicopter(parent: Parent) {
-  const red = gloss(0xf44d1b),
-    snow = gloss(white, 0.35);
+  const red = texLib.fuselageRed,
+    snow = texLib.fuselageWhite;
   oval(parent, red, [0, 0.09, 0.31], 1.05, 1.02, 2.04);
   oval(parent, snow, [0, -0.35, -0.36], 1.014, 0.75, 1.9);
   oval(parent, glass, [0, 0.13, -0.92], 1.017, 0.907, 1.39);
@@ -339,17 +366,12 @@ function rocket(parent: Parent, world: Parent) {
   const separated = lower.clone();
   separated.position.setScalar(0);
   spent.add(separated);
-  for (let i = 0; i < 3; i++) {
-    const lengths = [8.6, 5.9, 3.1];
-    const mat = new T.MeshBasicMaterial({
-      color: [0xff5915, 0xffb539, 0xfff7e0][i],
-      transparent: i < 2,
-      opacity: [0.4, 0.65, 1][i],
-      depthWrite: i === 2,
-    });
-    const a = cylinder(flame, mat, [0, -lengths[i] / 2, 0], 0.02, lengths[i], 1.18 - i * 0.18);
-    a.renderOrder = 4 - i;
-  }
+  const rocketOuterMat = createPlumeShader(0xff4c12, 0xffd170);
+  const rocketCoreMat = createPlumeShader(0xff9d36, 0xfffef0);
+  const rOuter = cylinder(flame, rocketOuterMat, [0, -5.2, 0], 0.15, 10.4, 1.24, 24);
+  const rCore = cylinder(flame, rocketCoreMat, [0, -3.4, 0], 0.08, 6.8, 0.82, 20);
+  rOuter.renderOrder = 4;
+  rCore.renderOrder = 5;
   for (let i = 0; i < 16; i++) {
     const a = group(canopy);
     a.rotation.y = (i * tau) / 16;
@@ -375,18 +397,30 @@ function rocket(parent: Parent, world: Parent) {
     }
     flame.visible = s.thrust.length() > 1;
     flame.position.y = s.stage ? -6.9 : -12;
-    flame.quaternion.setFromUnitVectors(up, s.gimbal.clone().setY(1).normalize());
-    flame.scale.y = (1 + sin(s.time * 117) * 0.15) * s.throttle;
+    flame.quaternion.setFromUnitVectors(up, _tmp.copy(s.gimbal).setY(1).normalize());
+    flame.scale.y = (1 + sin(s.time * 117) * 0.12) * s.throttle;
+    rocketOuterMat.uniforms.uTime.value = s.time;
+    rocketOuterMat.uniforms.uThrottle.value = s.throttle;
+    rocketCoreMat.uniforms.uTime.value = s.time;
+    rocketCoreMat.uniforms.uThrottle.value = s.throttle;
+    if (engineGlowLight && s.id === 2) {
+      const lit = s.thrust.length() > 1;
+      engineGlowLight.intensity = lit ? 45 * s.throttle * (1 + sin(s.time * 73) * 0.12) : 0;
+      engineGlowLight.distance = 85;
+      _tmp.set(0, s.stage ? -7 : -12, 0).applyQuaternion(s.q).add(_center);
+      engineGlowLight.position.copy(_tmp);
+      engineGlowLight.color.setHex(0xff9c4a);
+    }
     canopy.visible = s.chute;
     canopy.position.copy(s.p);
-    canopy.position.addScaledVector(up.clone().applyQuaternion(s.q), 13.78);
+    canopy.position.addScaledVector(_tmp.copy(up).applyQuaternion(s.q), 13.78);
     canopy.scale.setScalar(0.16 * s.drogue + 0.84 * s.main);
     satUpdate(s);
   };
 }
 function airplane(parent: Parent) {
-  const body = gloss(0xf2f5f7, 0.32, 0.15);
-  const navy = gloss(0x1b3752, 0.4, 0.25);
+  const body = texLib.fuselageWhite;
+  const navy = texLib.fuselageNavy;
   // Streamlined fuselage + nose cowling + accent stripe
   oval(parent, body, [0, 0.2, -0.35], 0.62, 0.68, 3.1);
   cylinder(parent, orange, [0, 0.18, -2.55], 0.56, 0.95, 0.34, 24).rotation.x = PI / 2;
@@ -511,8 +545,8 @@ function airship(parent: Parent) {
   };
 }
 function transport(parent: Parent) {
-  const hull = gloss(0xf1f5f7, 0.34, 0.18);
-  const navy = gloss(0x163149, 0.42, 0.22);
+  const hull = texLib.fuselageWhite;
+  const navy = texLib.fuselageNavy;
   // Wide pressurized fuselage
   cylinder(parent, hull, [0, 1.45, -0.6], 1.75, 13.8, 1.75, 28).rotation.x = PI / 2;
   oval(parent, hull, [0, 1.38, -7.5], 1.75, 1.7, 3.2, 24);
@@ -685,34 +719,23 @@ function starship(parent: Parent, world: Parent) {
     const vacA = a + PI / 3;
     cylinder(upper, black, [cos(vacA) * 1.85, -13.2, sin(vacA) * 1.85], 0.78, 1.45, 0.36, 16);
   }
-  // Reentry heating plasma glow along +Z heat-shield belly
-  const plasmaMat = new T.MeshBasicMaterial({
-    color: 0xff6e24,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    side: T.DoubleSide,
-  });
+  // Reentry heating volumetric plasma bow-shock sheath along +Z heat-shield belly
+  const plasmaMat = createPlasmaMaterial();
   const plasma = mesh(
     upper,
-    new T.CylinderGeometry(R + 0.65, R + 0.65, 27, 16, 1, true, -PI * 0.48, PI * 0.96),
+    new T.CylinderGeometry(R + 0.72, R + 0.72, 27.5, 24, 1, true, -PI * 0.49, PI * 0.98),
     plasmaMat,
     [0, 1.5, 0],
   );
   plasma.renderOrder = 3;
-  // Multi-layer roaring Raptor plume
+  // Multi-layer roaring Raptor plume with animated Mach shock diamonds
   const flame = group(parent);
-  for (let i = 0; i < 3; i++) {
-    const lengths = [18, 12.5, 6.8];
-    const mat = new T.MeshBasicMaterial({
-      color: [0xff6a24, 0xffd069, 0xfffaf0][i],
-      transparent: i < 2,
-      opacity: [0.42, 0.68, 1][i],
-      depthWrite: i === 2,
-    });
-    const a = cylinder(flame, mat, [0, -lengths[i] / 2, 0], 0.05, lengths[i], 2.2 - i * 0.38);
-    a.renderOrder = 5 - i;
-  }
+  const starOuterMat = createPlumeShader(0xff621e, 0xffd278);
+  const starCoreMat = createPlumeShader(0xff9b38, 0xfffef4);
+  const sOuter = cylinder(flame, starOuterMat, [0, -10.5, 0], 0.3, 21, 2.35, 28);
+  const sCore = cylinder(flame, starCoreMat, [0, -6.5, 0], 0.14, 13, 1.55, 24);
+  sOuter.renderOrder = 4;
+  sCore.renderOrder = 5;
   return (s: Flight) => {
     auxiliary.visible = s.id === 6;
     lower.visible = s.stage === 0;
@@ -727,13 +750,26 @@ function starship(parent: Parent, world: Parent) {
     fwdFlaps[1].rotation.y = -0.72 * s.flapFwd;
     aftFlaps[0].rotation.y = 0.68 * s.flapAft;
     aftFlaps[1].rotation.y = -0.68 * s.flapAft;
-    plasmaMat.opacity = clamp(s.heating * (0.48 + 0.1 * sin(s.time * 42)), 0, 0.58);
-    plasma.visible = s.heating > 0.04;
+    plasmaMat.uniforms.uTime.value = s.time;
+    plasmaMat.uniforms.uHeat.value = clamp(s.heating * 1.15, 0, 1);
+    plasma.visible = s.heating > 0.03;
     flame.visible = s.thrust.length() > 1000;
     flame.position.y = s.stage ? -13.6 : -32.2;
-    flame.quaternion.setFromUnitVectors(up, s.gimbal.clone().setY(1).normalize());
+    flame.quaternion.setFromUnitVectors(up, _tmp.copy(s.gimbal).setY(1).normalize());
     const engScale = s.stage === 0 ? 1.15 : 0.45 + 0.16 * s.activeEngines;
-    flame.scale.set(engScale * 0.85, (1 + sin(s.time * 124) * 0.14) * s.throttle * engScale, engScale * 0.85);
+    flame.scale.set(engScale * 0.85, (1 + sin(s.time * 124) * 0.12) * s.throttle * engScale, engScale * 0.85);
+    starOuterMat.uniforms.uTime.value = s.time;
+    starOuterMat.uniforms.uThrottle.value = s.throttle;
+    starCoreMat.uniforms.uTime.value = s.time;
+    starCoreMat.uniforms.uThrottle.value = s.throttle;
+    if (engineGlowLight && s.id === 6) {
+      const lit = s.thrust.length() > 1000;
+      engineGlowLight.intensity = lit ? 160 * s.throttle * (1 + sin(s.time * 61) * 0.14) : 0;
+      engineGlowLight.distance = 175;
+      _tmp.set(0, s.stage ? -14 : -33, 0).applyQuaternion(s.q).add(_center);
+      engineGlowLight.position.copy(_tmp);
+      engineGlowLight.color.setHex(0xffa458);
+    }
     satUpdate(s);
   };
 }
@@ -975,10 +1011,17 @@ function airfield(world: T.Scene, software: boolean, anisotropy: number) {
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const landscape = group(world);
-  const ground = mesh(
+  mesh(
     landscape,
     geo,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, flatShading: false }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.94,
+      metalness: 0.02,
+      bumpMap: software ? null : texLib.terrainBump,
+      bumpScale: 1.85,
+      flatShading: false,
+    }),
     [0, 0, 0],
   );
   const foliageMat = new T.MeshStandardMaterial({
@@ -987,15 +1030,16 @@ function airfield(world: T.Scene, software: boolean, anisotropy: number) {
     metalness: 0.02,
     flatShading: true,
   });
-  // Crisp alpine lake with clean depth offset & specular reflection so shoreline edges never shimmer
+  // Crisp alpine lake with animated ripples, Fresnel sky reflection, and sun glint
   const waterMat = new T.MeshStandardMaterial({
     color: 0x267491,
-    roughness: 0.14,
-    metalness: 0.36,
+    roughness: 0.12,
+    metalness: 0.34,
     polygonOffset: true,
     polygonOffsetFactor: 2,
     polygonOffsetUnits: 2,
   });
+  updateWaterShader = software ? null : enhanceWaterMaterial(waterMat, sun);
   mesh(landscape, new T.PlaneGeometry(10800, 10800).rotateX(-PI / 2), waterMat, [0, water, 0]);
 
   // --- VARIED ALPINE FOREST & GRANITE BOULDERS (merged geometry for WebGL + Software 3D speed) ---
@@ -1169,13 +1213,13 @@ function airfield(world: T.Scene, software: boolean, anisotropy: number) {
       if (x > 0) hangar.rotation.y = PI;
       // Grounded concrete foundation pad
       box(hangar, 0x5d6872, [0, -0.18, 0], 24.4, 0.65, 16.8);
-      // Main hangar body + pitched gabled roof + ridge cap + fascia trim
-      box(hangar, 0xdce4e9, [0, 4.0, 0], 23, 8, 15);
-      box(hangar, 0x4b5a68, [0, 8.2, 0], 24.4, 0.62, 16.4);
+      // Main hangar body + pitched gabled roof + ridge cap + fascia trim (corrugated PBR metal)
+      box(hangar, texLib.corrugatedLight, [0, 4.0, 0], 23, 8, 15);
+      box(hangar, texLib.corrugatedDark, [0, 8.2, 0], 24.4, 0.62, 16.4);
       const roofGeo = new T.BoxGeometry(24.4, 0.28, 8.7);
-      const rNorth = mesh(hangar, roofGeo, 0x3f4e5c, [0, 8.85, -3.95]);
+      const rNorth = mesh(hangar, roofGeo, texLib.corrugatedDark, [0, 8.85, -3.95]);
       rNorth.rotation.x = -0.14;
-      const rSouth = mesh(hangar, roofGeo, 0x465564, [0, 8.85, 3.95]);
+      const rSouth = mesh(hangar, roofGeo, texLib.corrugatedDark, [0, 8.85, 3.95]);
       rSouth.rotation.x = 0.14;
       box(hangar, steel, [0, 9.52, 0], 24.5, 0.22, 0.55);
       // Solid triangular gable walls closing both roof ends
@@ -1489,7 +1533,8 @@ function airfield(world: T.Scene, software: boolean, anisotropy: number) {
     const padScale = s.id === 0 ? 1.57 : s.id === 1 ? 30 : s.id === 4 ? 34 : s.id === 2 ? 49 : 0.01;
     pad.visible = padScale > 1;
     pad.scale.setScalar(padScale);
-    landscape.visible = s.p.y < 18500;
+    landscape.visible = s.p.y < 46000;
+    updateWaterShader?.(s.time);
     radarDish.rotation.y = s.time * 1.35;
     aeroBeacon.rotation.y = s.time * 2.1;
     anemo.rotation.y = s.time * (1.2 + s.wind.length() * 1.6);
@@ -1508,43 +1553,39 @@ function airfield(world: T.Scene, software: boolean, anisotropy: number) {
     // Dynamic atmospheric fog fading & blue-shifting smoothly with altitude
     const fog = world.fog as T.FogExp2 | null;
     if (fog) {
-      const high = smooth(800, 14000, s.p.y);
-      fog.density = 0.00022 * (1 - 0.88 * high);
-      fog.color.setHex(0xc2dceb).lerp(new T.Color(0x284e78), high);
+      const high = smooth(800, 16000, s.p.y);
+      fog.density = 0.0002 * (1 - 0.92 * high);
+      fog.color.setHex(0xbdd9eb).lerp(new T.Color(0x163864), high);
     }
   };
 }
 function shade(parent: Parent) {
-  const shadow = group(parent);
-  for (let j = 0; j < 14; j++) {
-    const m = cylinder(
-      shadow,
-      new T.MeshBasicMaterial({
-        color: 0x071523,
-        transparent: true,
-        opacity: 0.043,
-        depthWrite: false,
-      }),
-      [0, j * 0.001, 0],
-      1 - j * 0.058,
-      0.0001,
-      1 - j * 0.058,
-      32,
-    );
-    m.receiveShadow = false;
-    m.renderOrder = 2;
-  }
-  return shadow;
+  const m = mesh(
+    parent,
+    new T.PlaneGeometry(2.6, 2.6).rotateX(-PI / 2),
+    new T.MeshBasicMaterial({
+      map: texLib.contactShadow,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
+    [0, 0.001, 0],
+  );
+  m.receiveShadow = false;
+  m.renderOrder = 2;
+  return m;
 }
 export class View {
   world = new T.Scene();
   cam = new T.PerspectiveCamera();
   renderer: Renderer;
+  skyDome?: AtmosphericSkyDome;
+  particles?: ParticleFX;
   models: T.Group[] = [];
   animations: ((s: Flight) => void)[];
   field: (s: Flight) => void;
-  light = new T.DirectionalLight(0xfff1d6, 2.75);
-  shadow = shade(this.world);
+  light = new T.DirectionalLight(0xfff1d6, 2.85);
+  shadow: T.Object3D;
   vectors = [0xff7627, 0xed3367, 0x0dd4e9].map((color) => {
     const g = group(this.world);
     rod(g, bright(color), [0, 0, 0], [0, 0.82, 0], 0.014);
@@ -1557,16 +1598,32 @@ export class View {
   el = 0.18;
   zoom = 1;
   dirty = true;
+  private lastSimTime = 0;
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new Renderer(canvas);
-    this.world.fog = new T.FogExp2(0xc2dceb, 0.00022);
-    this.world.add(new T.HemisphereLight(0xcbe8ff, 0x8f826e, 1.12), this.light, this.light.target);
+    texLib = createTextureLibrary(this.renderer.maxAnisotropy(), !!this.renderer.cpu);
+    stainless = texLib.stainless;
+    chrome = texLib.chrome;
+    heatTile = texLib.heatTile;
+    goldFoil = texLib.goldFoil;
+    solarCell = texLib.solarCell;
+    this.shadow = shade(this.world);
+
+    this.world.fog = new T.FogExp2(0xbdd9eb, 0.0002);
+    this.world.add(new T.HemisphereLight(0xcbe8ff, 0x7b7562, 1.08), this.light, this.light.target);
     if (!this.renderer.cpu) {
-      const fill = new T.DirectionalLight(0x82b8eb, 0.55);
+      const fill = new T.DirectionalLight(0x7eb8ec, 0.58);
       fill.position.set(-1, 0.45, 0.75);
       this.world.add(fill);
+      engineGlowLight = new T.PointLight(0xffa458, 0, 120, 1.6);
+      this.world.add(engineGlowLight);
+      this.skyDome = new AtmosphericSkyDome(sun);
+      this.world.add(this.skyDome.mesh);
+      this.particles = new ParticleFX(this.renderer.isSoftwareGl ? 140 : 320, texLib.smokePuff);
+      this.world.add(this.particles.points);
     }
     this.light.castShadow = true;
+    this.light.shadow.radius = 2.6;
     this.light.shadow.mapSize.setScalar(this.renderer.isSoftwareGl ? 1024 : 2048);
     this.field = airfield(this.world, !!this.renderer.cpu, this.renderer.maxAnisotropy());
     this.animations = [
@@ -1582,10 +1639,17 @@ export class View {
       this.models.push(root);
       const update = fn(root);
       root.traverse((o) => {
-        if (o instanceof T.Mesh) o.castShadow = !o.material.transparent;
+        if (o instanceof T.Mesh && !(o.material as T.Material).transparent) o.castShadow = true;
       });
       return update;
     });
+    if (this.renderer.gpu && !this.renderer.isSoftwareGl) {
+      try {
+        this.renderer.gpu.compile(this.world, this.cam);
+      } catch {
+        // Non-fatal shader prewarm
+      }
+    }
     // Track client positions because movementX/Y may be zero for touch.
     const pointers = new Map<number, { x: number; y: number }>();
     const span = () => {
@@ -1632,6 +1696,9 @@ export class View {
     this.el = [0.16, 0.12, 0.04, 0.15, 0.13, 0.13, 0.05][id] ?? 0.12;
     this.zoom = 1;
     this.dirty = true;
+    this.lastSimTime = 0;
+    this.particles?.clear();
+    if (engineGlowLight) engineGlowLight.intensity = 0;
   }
   draw(s: Flight) {
     this.dirty = false;
@@ -1650,20 +1717,39 @@ export class View {
       const sAux = this.world.getObjectByName("StarshipAux");
       if (sAux) sAux.visible = false;
     }
+    if (engineGlowLight && !isRocket && !isStar) engineGlowLight.intensity = 0;
     this.world.visible = true;
-    const center = s.p.clone();
-    if (isRocket) center.addScaledVector(up.clone().applyQuaternion(s.q), s.stage ? 6.9 : 12);
-    else if (isStar) center.addScaledVector(up.clone().applyQuaternion(s.q), s.stage ? 14 : 34);
-    else center.y += [0.145, 1.565, 0, 1.43, 1.88, 1.82, 0][i];
-    root.position.copy(center);
+    _center.copy(s.p);
+    _axis.copy(up).applyQuaternion(s.q);
+    if (isRocket) _center.addScaledVector(_axis, s.stage ? 6.9 : 12);
+    else if (isStar) _center.addScaledVector(_axis, s.stage ? 14 : 34);
+    else _center.y += [0.145, 1.565, 0, 1.43, 1.88, 1.82, 0][i];
+    root.position.copy(_center);
     root.quaternion.copy(s.q);
     this.animations[i](s);
     this.field(s);
+    const dtSec = max(0, s.time - this.lastSimTime);
+    this.lastSimTime = s.time;
+    this.particles?.updateFromFlight(
+      s.time,
+      i,
+      _center,
+      s.q,
+      s.v,
+      s.wind,
+      s.altitude,
+      s.thrust.length(),
+      s.throttle,
+      s.stage,
+      s.rpm,
+      s.airspeed,
+      dtSec,
+    );
     const radius = [0.39, 6.5, s.stage ? 9 : 16, 6.5, 16.5, 14.5, s.stage ? 16 : 34][i];
-    const at = center.clone();
-    if (i === 1) at.add(new V(0, 0, 0.58).applyQuaternion(s.q));
-    if (i === 4) at.add(new V(0, 3.2, 0).applyQuaternion(s.q));
-    if (isRocket) at.y += s.chute ? 2.2 * s.drogue + 12 * s.main : s.stage ? 0 : 1.9;
+    _at.copy(_center);
+    if (i === 1) _at.add(_tmp.set(0, 0, 0.58).applyQuaternion(s.q));
+    if (i === 4) _at.add(_tmp.set(0, 3.2, 0).applyQuaternion(s.q));
+    if (isRocket) _at.y += s.chute ? 2.2 * s.drogue + 12 * s.main : s.stage ? 0 : 1.9;
     const dist =
       [1.03, 15.9, s.stage ? 34 : 61, 14.8, 34, 30, s.stage ? 58 : 112][i] *
       (1 + 0.14 * s.drogue + s.main * 1.21) *
@@ -1672,10 +1758,10 @@ export class View {
     const view = this.mode;
     cam.fov = view === 2 ? 76 : 41;
     if (view === 2) {
-      cam.position.copy(center);
-      if (i === 3) cam.position.add(new V(0, 0.72, -1.1).applyQuaternion(s.q));
-      if (i === 4) cam.position.add(new V(0, -0.3, -2.5).applyQuaternion(s.q));
-      if (i === 5) cam.position.add(new V(0, 2.35, -8.5).applyQuaternion(s.q));
+      cam.position.copy(_center);
+      if (i === 3) cam.position.add(_tmp.set(0, 0.72, -1.1).applyQuaternion(s.q));
+      if (i === 4) cam.position.add(_tmp.set(0, -0.3, -2.5).applyQuaternion(s.q));
+      if (i === 5) cam.position.add(_tmp.set(0, 2.35, -8.5).applyQuaternion(s.q));
       cam.quaternion.copy(s.q);
       if (isRocket || isStar) cam.rotateX(-PI * 0.45);
       cam.fov = clamp(76 * this.zoom, 28, 100);
@@ -1685,7 +1771,7 @@ export class View {
       cam.position
         .set(sin(az) * cos(el), sin(el), cos(az) * cos(el))
         .multiplyScalar(dist)
-        .add(at);
+        .add(_at);
       if (view === 3) {
         const towerRadius = [0.39, 6.5, 16, 7.5, 16, 15, 30][i];
         cam.position.set(
@@ -1693,13 +1779,14 @@ export class View {
           2.5 + towerRadius * 0.25,
           (i === 3 || i === 5 ? RUNWAY_START_Z : i === 6 ? STARSHIP_Z : 0) - towerRadius * 3.2,
         );
-        cam.fov = clamp((105 * radius) / cam.position.distanceTo(at) / this.zoom, 0.003, 60);
+        // Clamp minimum FOV to 0.8° so extreme long-range tower tracking never collapses depth precision.
+        cam.fov = clamp((105 * radius) / cam.position.distanceTo(_at) / this.zoom, 0.8, 60);
       }
       cam.position.y = max(floor(cam.position.x, cam.position.z) + 0.18, cam.position.y);
-      cam.lookAt(at);
+      cam.lookAt(_at);
     }
     // High-precision dynamic near plane eliminates Z-fighting at every altitude and zoom level
-    const camDist = cam.position.distanceTo(at);
+    const camDist = cam.position.distanceTo(_at);
     const baseNear = i === 0 ? 0.06 : 0.35;
     const altNear = clamp(
       max(s.altitude * 0.025, camDist * 0.06),
@@ -1712,16 +1799,17 @@ export class View {
         : view === 2
           ? baseNear
           : max(baseNear, min(altNear, camDist - radius * 1.4));
-    cam.far = max(18000, camDist + 6000);
+    cam.far = max(24000, camDist + 9000);
+    this.skyDome?.update(cam, s.time, cam.position.y);
     // Keep contact shadow cleanly above helipad (0.045), runway (0.03), and apron (0.00)
     this.shadow.visible = s.altitude < radius * 3.5 && this.mode !== 2;
-    this.shadow.position.copy(s.p);
-    this.shadow.position.y = floor(s.p.x, s.p.z) + 0.085;
-    this.shadow.scale.set(radius * 0.63, 1, radius * 0.52).multiplyScalar(1 / (1 + s.altitude / radius));
+    this.shadow.position.set(s.p.x, floor(s.p.x, s.p.z) + 0.085, s.p.z);
+    const shScale = 1 / (1 + s.altitude / radius);
+    this.shadow.scale.set(radius * 0.72 * shScale, 1, radius * 0.62 * shScale);
     const l = this.light,
       shadow = l.shadow.camera;
-    l.position.copy(center).addScaledVector(sun, radius * 5.2);
-    l.target.position.copy(center);
+    l.position.copy(_center).addScaledVector(sun, radius * 5.2);
+    l.target.position.copy(_center);
     shadow.left = shadow.bottom = -radius * 2.4;
     shadow.right = shadow.top = radius * 2.4;
     shadow.near = 0.05;
@@ -1730,18 +1818,19 @@ export class View {
     l.shadow.bias = -0.0003;
     l.shadow.normalBias = 0.014 * radius;
     const weight = max(1e-6, s.mass * gravity(s.p.y));
-    const forces = [s.thrust, new V(0, -weight, 0), s.drag];
+    const forces = [s.thrust, _tmp.set(0, -weight, 0), s.drag];
     this.vectors.forEach((o, j) => {
       const f = forces[j],
         len = f.length(),
         k = len / weight;
       o.visible = this.forces && k > 0.001 && len > 1e-6 && view !== 2;
       if (!o.visible) return;
-      o.position.copy(center);
+      o.position.copy(_center);
       o.position.x += radius * (j - 1) * 0.17;
-      o.quaternion.setFromUnitVectors(up, f.clone().divideScalar(len));
+      o.quaternion.setFromUnitVectors(up, _tmp2.copy(f).divideScalar(len));
       o.scale.set(radius, radius * clamp(0.7 * k, 0.12, 1.44), radius);
     });
+    void _invQ;
     this.renderer.render(this.world, cam);
   }
 }

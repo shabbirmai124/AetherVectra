@@ -27,9 +27,15 @@ if (test) {
     "flight.ts",
     "scene.ts",
     "renderer.ts",
+    "textures.ts",
+    "effects.ts",
+    "ui/icons.ts",
+    "ui/styles.ts",
+    "ui/layout.ts",
     "simulator.ts",
     "checks.ts",
     "instruments.ts",
+    "server.ts",
     "illustrate.mjs",
     "build.mjs",
     "physics_sim.py",
@@ -58,6 +64,18 @@ if (test) {
     "<script>" + js + "</script></body></html>",
   ].join("\n");
   await mkdir("dist", { recursive: true });
-  await Promise.all(["index.html", "dist/index.html"].map((name) => writeFile(name, page)));
-  console.log("Built standalone index.html and dist/index.html");
+  await Promise.all([
+    writeFile("index.html", page),
+    writeFile("dist/index.html", page),
+    build({
+      entryPoints: ["server.ts"],
+      platform: "node",
+      format: "esm",
+      target: "node22",
+      packages: "external",
+      bundle: true,
+      outfile: "dist/server.mjs",
+    }),
+  ]);
+  console.log("Built standalone index.html, dist/index.html, and dist/server.mjs");
 }
