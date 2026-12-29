@@ -111,23 +111,28 @@ nav,.group {
 
 nav {
   background: #09131c;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid #ffffff17;
   border-radius: 12px;
-  gap: 3px;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+nav::-webkit-scrollbar { display: none; }
 
 nav button {
   border-color: transparent;
   background: transparent;
   color: #b1c3d0;
   height: 36px;
-  padding: 0 18px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  gap: 5px;
 }
 
 nav svg {
-  width: 23px;
-  height: 23px;
+  width: 19px;
+  height: 19px;
   stroke-width: 1.65;
 }
 
@@ -423,19 +428,35 @@ footer {
 
 .controls {
   display: grid;
-  gap: 9px;
-  grid-template-columns: 1.3fr 1fr;
-  width: clamp(265px,24vw,344px);
+  gap: 8px;
+  grid-template-columns: 1.25fr 1fr;
+  width: clamp(275px,26vw,368px);
 }
 
 button#go {
   grid-column: 1/-1;
-  font-size: 16px;
-  height: 46px;
+  font-size: 15px;
+  height: 44px;
   color: #151e27;
   background: #ff7a3d;
   border-color: #ff9969;
   box-shadow: inset 0 -2px 0 #0001,0 3px 14px #0002;
+}
+
+button#sat {
+  grid-column: 1/-1;
+  height: 34px;
+  font-size: 12.5px;
+  color: #bff5ff;
+  background: #10394d;
+  border-color: #46c8e877;
+}
+button#sat:hover {
+  background: #164f69;
+}
+button#sat:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 button#go:hover {
@@ -699,7 +720,8 @@ article .group {
     width: 34px;
   }
   nav button {
-    padding: 0 12px;
+    padding: 0 8px;
+    font-size: 11.5px;
   }
   header .group span {
     display: none;
@@ -1139,9 +1161,13 @@ document.body.insertAdjacentHTML(
       <header>
         <div class="brand"><svg viewBox="0 0 44 38"><path d="M0 34 19 3h7L8 34Zm13 0L28 9l15 25H32l-4-8h-2l-4 8Z"/><path fill="#fff" d="m0 22 7-11h6L6 22Z"/></svg><span>AetherVectra</span></div>
         <nav aria-label="Aircraft">
-          <button data-id="0" class="on" title="Quadcopter (1)"><i data-i="quad"></i>Quadcopter</button>
-          <button data-id="1" title="Helicopter (2)"><i data-i="heli"></i>Helicopter</button>
+          <button data-id="0" class="on" title="Quadcopter (1)"><i data-i="quad"></i>Quad</button>
+          <button data-id="1" title="Helicopter (2)"><i data-i="heli"></i>Heli</button>
           <button data-id="2" title="Two-stage rocket (3)"><i data-i="rocket"></i>Rocket</button>
+          <button data-id="3" title="Airplane (4)"><i data-i="plane"></i>Plane</button>
+          <button data-id="4" title="Airship (5)"><i data-i="airship"></i>Airship</button>
+          <button data-id="5" title="Cargo transport (6)"><i data-i="transport"></i>Transport</button>
+          <button data-id="6" title="Starship orbital stack (7)"><i data-i="starship"></i>Starship</button>
         </nav>
         <div class="group">
           <button id="wind" class="toggle" title="Toggle wind (G)" aria-label="Wind"><i data-i="wind"></i><span>Wind</span></button>
@@ -1198,6 +1224,7 @@ document.body.insertAdjacentHTML(
           <button id="go"></button>
           <button id="action"></button>
           <button id="cut" title="Zero power (X)">Cut power <kbd>X</kbd></button>
+          <button id="sat" hidden title="Deploy satellite into orbit (O)"></button>
         </div>
         <div class="stickbox" id="rightBox"><div class="stickinfo"><span class="tag" id="rightLabel">Roll · Pitch</span><strong id="rightNum">0%</strong><div class="keys"><kbd>A</kbd><kbd>D</kbd><kbd>↑</kbd><kbd>↓</kbd></div></div>
         <div class="stick" id="rx" role="slider" aria-label="Steering" tabindex="0" aria-valuemin="-100" aria-valuemax="100"><i class="ticks"></i><div class="knob" id="rk"></div></div></div>
@@ -1214,6 +1241,16 @@ const icons: Record<string, string> = {
   heli: '<path d="M2 7l3 5h5l3-3h4q4 1 5 6l-2 2h-9l-3-3-5-1ZM8 5h13M14 5v4M12 17v3m6-3v3M9 20h11l2-1m-6-9v4h5M1 5l3 4M1 9l3-4"/>',
   rocket:
     '<path d="M8.5 16V9Q9 5 12 2q3 3 3.5 7v7zM8.5 11l-4 4v4l4-2m7-6 4 4v4l-4-2M11 19l1 3 1-3"/><circle cx="12" cy="9" r="1.5"/>',
+  plane:
+    '<path d="M12 2l2 7 8 5v2l-8-2v4l3 2v2l-5-1.5L7 22v-2l3-2v-4l-8 2v-2l8-5z"/>',
+  airship:
+    '<ellipse cx="11" cy="10" rx="9" ry="5.2"/><path d="M18.5 7.5 22 6v8l-3.5-1.5M8 15.2v2.3h6v-2.3"/>',
+  transport:
+    '<path d="M2 14h20l-2-3h-5l-4-5H8l2 5H5L3 9H2zM9 14l-1.5 5h3l2-5m5 0l1.5 3"/>',
+  starship:
+    '<path d="M12 2q4 4 4 10v7l3 2.5H5L8 19v-7q0-6 4-10zM8 14h8M10 19v3m4-3v3"/>',
+  satellite:
+    '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2 10h5v4H2zM17 10h5v4h-5zM7 12h2m6 0h2M12 5v4m-2-4h4"/>',
   mute: '<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5"/>',
   audio: '<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
   wind: '<path d="M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-2-5M5 16h9a3 3 0 1 1-3 3"/>',
@@ -1342,8 +1379,11 @@ $("action").onclick = () => {
 $("cut").onclick = () => {
   if (!pause && !s.impact) {
     s.cut();
-    say(s.id === 1 ? "Collective lowered" : "Throttle cut");
+    say(s.id === 1 ? "Collective lowered" : s.isFixedWing ? "Throttle cut · brakes on" : "Throttle cut");
   }
+};
+$("sat").onclick = () => {
+  if (!pause && !s.impact) s.deploySatellite();
 };
 speed.onchange = () => speed.blur();
 const commands: Record<string, string> = {
@@ -1385,8 +1425,9 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   if (commands[k]) $(commands[k]).click();
   else if (k === "KeyP" && !pause) s.deploy();
+  else if (k === "KeyO" && !pause) s.deploySatellite();
   else if (k === "Equal" || k === "Minus") view.magnify(k === "Equal" ? 0.82 : 1.22);
-  else if (/^Digit[123]$/.test(k)) reset((+k[5] - 1) as Craft);
+  else if (/^Digit[1-7]$/.test(k)) reset((+k[5] - 1) as Craft);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", release);
@@ -1477,7 +1518,11 @@ function stick(id: string, x: number, y: number) {
 function hud() {
   const id = s.id,
     r = id === 2,
+    st = id === 6,
     h = id === 1,
+    fw = s.isFixedWing,
+    as = id === 4,
+    rk = s.isRocketType,
     alt = s.altitude;
   const heading = String((Math.round(s.heading / rad) + 360) % 360).padStart(3, "0") + "°";
   put("alt", fixed(alt > 9999 ? alt / 1000 : alt));
@@ -1495,44 +1540,100 @@ function hud() {
   put("statusText", pause ? "Paused" : s.status);
   button(
     "resLabel",
-    ico(id ? "tank" : "charge") + (r ? "Stage " + (s.stage + 1) : h ? "Fuel" : "Battery"),
+    ico(rk || h || fw ? "tank" : "charge") +
+      (rk ? "Stage " + (s.stage + 1) : h || fw ? "Fuel" : as ? "Helium / Bat" : "Battery"),
   );
   put("res", pct(s.resource));
   $("bar").style.width = pct(s.resource);
-  button("powerLabel", ico("motor") + (h ? "Rotor" : "Thrust"));
+  button("powerLabel", ico("motor") + (h ? "Rotor" : fw ? "Prop" : "Thrust"));
   const force = s.thrust.length();
+  const maxRef = r
+    ? s.stage
+      ? 98000
+      : 350000
+    : st
+      ? s.stage
+        ? 780000
+        : 2600000
+      : id === 3
+        ? 2650
+        : id === 5
+          ? 39000
+          : as
+            ? 24000
+            : 46;
   put(
     "power",
-    h ? Math.round(382 * s.rpm) + " rpm" : r ? fixed(force / 1000) + " kN" : fixed(force) + " N",
+    h
+      ? Math.round(382 * s.rpm) + " rpm"
+      : rk || id === 5
+        ? fixed(force / 1000) + " kN"
+        : fixed(force) + " N",
   );
-  $("tbar").style.width = pct(clamp(h ? s.rpm : force / (r ? (s.stage ? 98000 : 350000) : 46)));
+  $("tbar").style.width = pct(clamp(h ? s.rpm : fw ? s.throttle : force / maxRef));
   put(
     "mode",
-    r
-      ? s.chute
-        ? s.main
-          ? "Main chute"
-          : "Drogue"
-        : s.automatic
-          ? "Auto sequence"
-          : "Manual staging"
-      : h
-        ? s.engine
-          ? "Governor on"
-          : "Engine off"
-        : s.acro
-          ? "Acro mode"
-          : "Stabilized",
+    st
+      ? s.satellite
+        ? "Sat in LEO"
+        : s.landingBurn
+          ? "Hover-slam"
+          : s.flipping
+            ? "Flip burn"
+            : s.bellyFlop
+              ? "Belly-flop"
+              : s.automatic
+                ? "Auto orbital"
+                : "Manual ship"
+      : r
+        ? s.satellite
+          ? "Sat in LEO"
+          : s.chute
+            ? s.main
+              ? "Main chute"
+              : "Drogue"
+            : s.automatic
+              ? "Auto sequence"
+              : "Manual staging"
+        : fw
+          ? s.flaps
+            ? "Flaps down"
+            : "Clean wing"
+          : as
+            ? s.brakes
+              ? "Station trim"
+              : "Buoyant cruise"
+            : h
+              ? s.engine
+                ? "Governor on"
+                : "Engine off"
+              : s.acro
+                ? "Acro mode"
+                : "Stabilized",
   );
   put(
     "aux",
-    r
-      ? "q " + fixed(s.pressure / 1000) + " kPa"
-      : h
-        ? fixed(s.power / 1000) + " kW · " + fixed(s.fuel) + " kg"
-        : Math.round(s.power) + " W · " + fixed(s.battery) + " Wh",
+    s.satellite
+      ? "LEO " +
+        fixed(s.satellite.alt / 1000) +
+        " km · " +
+        fixed(s.satellite.speed / 1000) +
+        " km/s · T " +
+        fixed(s.satellite.period / 60) +
+        " min"
+      : st
+        ? "q " + fixed(s.pressure / 1000) + " kPa · Heat " + pct(s.heating)
+        : r
+          ? "q " + fixed(s.pressure / 1000) + " kPa"
+          : fw
+            ? "AoA " + fixed(s.aoa / rad) + "° · " + fixed(s.fuel) + " kg"
+            : as
+              ? fixed(s.power / 1000) + " kW · B " + fixed(s.buoyancy / 1000) + " kN"
+              : h
+                ? fixed(s.power / 1000) + " kW · " + fixed(s.fuel) + " kg"
+                : Math.round(s.power) + " W · " + fixed(s.battery) + " Wh",
   );
-  put("leftLabel", h ? "Collective · yaw" : "Throttle · yaw");
+  put("leftLabel", h ? "Collective · yaw" : as ? "Buoyancy · yaw" : "Throttle · yaw");
   put("leftNum", pct(s.throttle));
   put("rightNum", pct(clamp(Math.hypot(s.inputs.pitch, s.inputs.roll))));
   $("lx").setAttribute("aria-valuenow", String(Math.round(100 * s.throttle)));
@@ -1545,23 +1646,33 @@ function hud() {
     ? "New flight"
     : pause
       ? "Resume"
-      : r
+      : rk
         ? s.chute
           ? speed.value === "1"
             ? "Fast descent"
             : "Normal speed"
           : !s.airborne
-            ? "Auto launch"
+            ? st
+              ? "Auto Starship"
+              : "Auto launch"
             : s.automatic
               ? "Manual sequence"
               : "Auto sequence"
-        : s.auto === "hold"
-          ? "Land"
-          : s.auto !== "off"
-            ? "Take control"
-            : s.airborne
-              ? "Hover"
-              : "Take off";
+        : fw
+          ? s.auto === "hold"
+            ? "Approach"
+            : s.auto !== "off"
+              ? "Take control"
+              : s.airborne
+                ? "Cruise hold"
+                : "Take off"
+          : s.auto === "hold"
+            ? "Land"
+            : s.auto !== "off"
+              ? "Take control"
+              : s.airborne
+                ? "Hover"
+                : "Take off";
   button(
     "go",
     ico(
@@ -1569,34 +1680,62 @@ function hud() {
         ? "reset"
         : pause
           ? "play"
-          : r
-            ? "rocket"
-            : s.auto === "hold"
-              ? "down"
-              : s.airborne
-                ? "hold"
-                : "up",
+          : st
+            ? "starship"
+            : r
+              ? "rocket"
+              : s.auto === "hold"
+                ? "down"
+                : s.airborne
+                  ? "hold"
+                  : "up",
     ) +
       main +
       " <kbd>T</kbd>",
   );
-  const altAction = r
+  const altAction = rk
     ? s.chute
       ? "Flight log"
       : !s.airborne
         ? "Ignite"
         : !s.stage
           ? "Separate"
-          : "Deploy chute"
-    : h
-      ? s.engine
-        ? "Engine off"
-        : "Start engine"
-      : s.acro
-        ? "Stabilize"
-        : "Acro";
+          : st
+            ? s.bellyFlop
+              ? "Vertical"
+              : "Belly-flop"
+            : "Deploy chute"
+    : fw
+      ? s.flaps
+        ? "Flaps up"
+        : "Flaps down"
+      : as
+        ? s.brakes
+          ? "Free drift"
+          : "Station trim"
+        : h
+          ? s.engine
+            ? "Engine off"
+            : "Start engine"
+          : s.acro
+            ? "Stabilize"
+            : "Acro";
   button("action", altAction + " <kbd>Space</kbd>");
-  button("cut", (h ? "Lower" : "Cut power") + " <kbd>X</kbd>");
+  button("cut", (h ? "Lower" : fw ? "Brake / Cut" : "Cut power") + " <kbd>X</kbd>");
+  const satBtn = $("sat") as HTMLButtonElement;
+  satBtn.hidden = !rk;
+  if (rk) {
+    satBtn.disabled = !!s.impact || pause || !s.canDeploySat;
+    button(
+      "sat",
+      ico("satellite") +
+        (s.satellite
+          ? "Satellite in LEO (" + fixed(s.satellite.alt / 1000) + " km)"
+          : s.canDeploySat
+            ? "Launch satellite <kbd>O</kbd>"
+            : "Satellite (stage 2, ≥ 2 km)"),
+    );
+  }
   for (const id of ["cut", "action"]) ($(id) as HTMLButtonElement).disabled = !!s.impact || pause;
   if (s.events.length > notices) {
     notices = s.events.length;
@@ -1680,25 +1819,42 @@ function audioFrame() {
   if (!audioSys) return;
   const { ctx, tone, vol, gain, filter, lfo, depth } = audioSys,
     t = ctx.currentTime;
-  let k = s.id,
-    r = !k
+  const k = s.id;
+  const r =
+    k === 0
       ? s.motors.reduce((a, b) => a + b, 0) / 4
       : k === 1
         ? s.rpm
-        : s.thrust.length() / [350000, 98000][s.stage];
-  let a =
+        : k === 2 || k === 6
+          ? s.thrust.length() / (s.stageSpecs[s.stage]?.thrust ?? 350000)
+          : s.isFixedWing
+            ? s.throttle
+            : clamp(Math.abs(s.throttle - 0.5) * 2 + Math.hypot(s.inputs.pitch, s.inputs.roll) * 0.5);
+  const a =
     audioOn && !pause && !s.impact && !modal.open && !document.hidden
       ? Math.sqrt(density(s.p.y) / 1.225)
       : 0;
   function set(param: AudioParam, val: number) {
     param.setTargetAtTime(val, t, 0.06);
   }
-  set(vol.gain, a * r * [0.06, 0.084, 0][k]);
-  set(tone.frequency, k === 0 ? 90 + r * 331 : 25 + 47 * r);
+  const toneVol = [0.06, 0.084, 0, 0.055, 0.04, 0.072, 0][k] ?? 0.04;
+  const toneFreq =
+    k === 0
+      ? 90 + r * 331
+      : k === 3
+        ? 58 + r * 95
+        : k === 4
+          ? 70 + r * 80
+          : k === 5
+            ? 44 + r * 70
+            : 25 + 47 * r;
+  const noiseVol = [0.08, 0.23, 0.56, 0.14, 0.07, 0.24, 0.68][k] ?? 0.12;
+  set(vol.gain, a * r * toneVol);
+  set(tone.frequency, toneFreq);
   set(lfo.frequency, 2 + 11 * r);
-  set(gain.gain, a * (r * [0.08, 0.23, 0.56][k] + 0.007 * s.wind.length()));
+  set(gain.gain, a * (r * noiseVol + 0.007 * s.wind.length()));
   set(depth.gain, k === 1 ? 0.18 * a * r : 0);
-  set(filter.frequency, k === 2 ? 580 + 650 * r : 350 + 528 * r);
+  set(filter.frequency, k === 2 || k === 6 ? 480 + 680 * r : 350 + 528 * r);
 }
 function panel(title: string, html: string, reader = false) {
   release();
@@ -1717,19 +1873,20 @@ modal.onclose = () => {
 $("help").onclick = () =>
   panel(
     "Flight guide",
-    "<p>Choose an aircraft and press <b>T</b> for an assisted flight. On a helicopter, let the rotor spin up. Wait for Hover and press T again to land. The rocket stages and opens both canopies automatically. Use the speed menu to skip ahead.</p>" +
+    "<p>Choose from 7 vehicles and press <b>T</b> for an assisted flight. Airplanes and the Cargo Transport launch from Runway 36. Starship launches from the orbital complex on the west side with hot-stage separation, belly-flop aero glide, reentry glow, and propulsive flip-and-burn landing. Rockets and Starship can deploy a real orbiting <b>Satellite</b> with live Keplerian telemetry.</p>" +
       "<table>" +
       [
-        ["W / S", "Raise or lower throttle or collective"],
-        ["Q / E", "Turn left or right"],
-        ["↑ / ↓", "Pitch forward or back"],
-        ["A / D", "Roll left or right"],
-        ["Space", "Toggle Acro, toggle engine, or ignite / stage / deploy"],
-        ["T", "Take off, hover, land or switch rocket sequence"],
-        ["X / P", "Cut power or lower collective / deploy recovery"],
+        ["W / S", "Raise or lower throttle, collective, or airship buoyancy"],
+        ["Q / E", "Turn left or right (rudder / yaw / nose wheel)"],
+        ["↑ / ↓", "Pitch forward or back (elevator)"],
+        ["A / D", "Roll left or right (aileron)"],
+        ["Space", "Acro, engine governor, flaps, trim, stage, or belly-flop"],
+        ["T", "Take off, cruise/hover, approach/land, or auto launch"],
+        ["O", "Deploy orbital satellite (Rocket/Starship stage 2, ≥ 2 km)"],
+        ["X / P", "Cut power & brake / deploy rocket parachute"],
         ["V", "Orbit, chase, pilot or tower camera"],
         ["Drag / pinch / wheel", "Rotate in Orbit / zoom with wheel or + and −"],
-        ["1 / 2 / 3", "New quadcopter, helicopter or rocket flight"],
+        ["1 – 7", "Quad, Heli, Rocket, Plane, Airship, Transport, Starship"],
         ["K / R", "Pause / reset"],
         ["G / F / M", "Gusts / force vectors / sound"],
         ["L / C / ?", "Flight log / source / guide"],
@@ -1737,10 +1894,8 @@ $("help").onclick = () =>
         .map(([a, b]) => "<tr><td>" + a + "</td><td>" + b + "</td></tr>")
         .join("") +
       "</table>" +
-      "<h3>Manual flight</h3><p>Move either stick to take over from rotorcraft assistance. The left stick changes power vertically and yaw horizontally. The right stick controls pitch and roll. Release to keep the power setting. Stabilized drone flight holds altitude at 46–54%. Acro controls angular rates directly.</p>" +
-      "<p>On a standard gamepad, use the same two sticks. A controls assistance, B cuts power, X handles the secondary action, Y changes view and Start pauses.</p>" +
-      "<h3>Recovery</h3><p>Separate above 20 m. Deploy on descent between 100 m and 8 km with dynamic pressure at or below 16 kPa. The main canopy opens automatically below 850 m when pressure permits.</p>" +
-      "<p>In Pilot view, read the pitch scale and bank angle against the orange aircraft marker. Orange shows thrust, pink shows weight and cyan shows drag. See README.md under Code for equations and limits. Terrain and water affect touchdown. Buildings and trees are scenery.</p><p>Renderer · " +
+      "<h3>Orbital Satellite</h3><p>After separating the booster and climbing past 2 km AGL on the Rocket or Starship, click <b>Launch satellite</b> or press <b>O</b>. The payload fairing opens, solar arrays unfold, and Velocity Verlet two-body gravity propagates the orbit (LEO velocity, apoapsis, periapsis, eccentricity, and period).</p>" +
+      "<h3>Fixed-Wing & Airship</h3><p>Airplane and Transport use smooth airfoil lift/stall curves with induced drag and wheel brakes on Runway 36/18. Toggle flaps with <b>Space</b> for lower takeoff/landing speeds. The Airship floats on helium buoyancy and steers with twin vectored ducted thrusters.</p><p>Renderer · " +
       (view.renderer.gpu ? "WebGL 2" : "Software 3D") +
       " · Physics 240 Hz</p>",
   );
@@ -1918,13 +2073,7 @@ function frame(now: number) {
   if (
     view.dirty ||
     (s.impact && $("result").hidden) ||
-    (running &&
-      (s.airborne ||
-        s.impact ||
-        s.rpm > 0 ||
-        s.motors.some((m) => m > 0.001) ||
-        s.thrust.lengthSq() > 0) &&
-      now - lastDraw > (view.renderer.cpu ? 32 : 0))
+    (running && now - lastDraw > (view.renderer.cpu ? 32 : 0))
   ) {
     view.draw(s);
     pilotDisplay($("pilot") as HTMLCanvasElement, s, view.mode === 2);

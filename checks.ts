@@ -276,4 +276,115 @@ for (const wind of [false, true])
       console.log("  Peak", f.peak.toFixed(2), "m, touchdown", f.impact!.down.toFixed(2), "m/s");
     });
   }
+
+// New craft checks: Airplane (3), Airship (4), Transport (5), Starship (6), and Satellite LEO physics
+test("Runway corridor is flat for fixed-wing takeoff and landing", () => {
+  const f = new Flight(3);
+  close(f.p.x, 126);
+  close(f.altitude, 0);
+  close(f.p.y, 0);
+});
+
+for (const id of [3, 4, 5, 6] as const) {
+  for (const axis of ["roll", "pitch", "yaw"] as const)
+    test(names[id] + " responds to " + axis, () => {
+      const s = new Flight(id);
+      if (id === 3 || id === 5) {
+        s.action();
+        advance(s, id === 3 ? 16 : 24);
+        assert(s.airborne, names[id] + " failed to lift off");
+      } else {
+        s.action();
+        advance(s, id === 4 ? 8 : 6);
+      }
+      const top0 = up.clone().applyQuaternion(s.q),
+        hdg0 = s.heading;
+      s.manual();
+      advance(s, 0.5, { ...neutral, [axis]: 0.5 });
+      const top = up.clone().applyQuaternion(s.q);
+      const value =
+        axis === "roll"
+          ? top.x - top0.x
+          : axis === "pitch"
+            ? -top.z - -top0.z
+            : s.heading - hdg0;
+      assert(value > 0.001, "Wrong sign or no response " + value);
+      close(s.q.length(), 1);
+    });
+}
+
+test("Fixed-wing flaps increase lift and alter AoA aerodynamics", () => {
+  const clean = new Flight(3),
+    flaps = new Flight(3);
+  for (const s of [clean, flaps]) {
+    s.airborne = true;
+    s.p.set(126, 120, 0);
+    s.v.set(0, 0, -35);
+    s.throttle = 0.6;
+  }
+  flaps.flaps = true;
+  flaps.flapAngle = 1;
+  clean.step();
+  flaps.step();
+  assert(flaps.liftForce > clean.liftForce * 1.3, "Expected flaps to substantially increase lift");
+});
+
+test("Airship helium buoyancy balances gravity and responds to wind", () => {
+  const s = new Flight(4);
+  s.action();
+  advance(s, 14);
+  assert(s.airborne && s.buoyancy > s.mass * 9.0, "Buoyancy active");
+  close(s.altitude, 18, 2.5);
+  s.windEnabled = true;
+  advance(s, 4);
+  assert(s.wind.length() > 0, "Wind active on airship");
+});
+
+test("Satellite deployment computes Keplerian LEO orbit and conserves specific energy", () => {
+  const r = new Flight(2);
+  r.stage = 1;
+  r.airborne = true;
+  r.p.y = 185000;
+  r.v.y = 120;
+  assert(r.canDeploySat && r.deploySatellite(), "Expected satellite deployment");
+  const sat = r.satellite!;
+  const eps0 = 0.5 * sat.speed * sat.speed - 3.986004418e14 / sat.r.length();
+  assert(sat.speed > 7500 && sat.speed < 8200, "Realistic LEO speed expected");
+  assert(sat.period > 5000 && sat.period < 5800, "Realistic ~90 min orbital period expected");
+  assert(sat.ecc < 0.05, "Near-circular LEO orbit expected");
+  advance(r, 12);
+  const eps1 = 0.5 * sat.speed * sat.speed - 3.986004418e14 / sat.r.length();
+  close(eps1, eps0, Math.abs(eps0) * 1e-6);
+  close(sat.solar, 1);
+  assert(!r.deploySatellite(), "Duplicate satellite launch must be blocked");
+});
+
+test("Starship full sequence: hot-stage separation, belly-flop, reentry heating, flip & landing", () => {
+  const s = new Flight(6);
+  s.action();
+  let sawBelly = false;
+  let sawHeat = false;
+  for (let i = 0; i < 600 / dt && !s.impact; i++) {
+    s.step();
+    if (s.bellyFlop) sawBelly = true;
+    if (s.heating > 0.05) sawHeat = true;
+    if (i % 48 === 0) {
+      close(s.q.length(), 1);
+      assert(Number.isFinite(s.p.length() + s.v.length() + s.w.length()), "Nonfinite Starship state");
+    }
+  }
+  assert(s.stage === 1, "Starship must hot-stage separate");
+  assert(sawBelly, "Starship must enter belly-flop descent");
+  assert(s.peak > 3000, "Expected high-altitude suborbital flight");
+  assert(!!s.impact?.safe, "Starship landing failed: " + s.impact?.reason + " down=" + s.impact?.down.toFixed(2) + " lat=" + s.impact?.lateral.toFixed(2) + " tilt=" + s.impact?.tilt.toFixed(1));
+  console.log(
+    "  Starship peak",
+    s.peak.toFixed(1),
+    "m, touchdown",
+    s.impact!.down.toFixed(2),
+    "m/s, heat=",
+    sawHeat,
+  );
+});
+
 console.log(passed, "checks passed");

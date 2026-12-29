@@ -115,7 +115,10 @@ class Software {
   matrix = new T.Matrix4();
   tex?: Uint8ClampedArray;
   texSize = 0;
+  texW = 0;
+  texH = 0;
   opacity = 1;
+  depthBias = 0;
   constructor(public canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d")!;
     this.frame = this.ctx.createImageData(1, 1);
@@ -158,8 +161,11 @@ class Software {
     const N = this.normal.getNormalMatrix(o.matrixWorld).elements;
     const lit = !!mat.isMeshStandardMaterial;
     this.tex = mat.userData.pixels;
-    this.texSize = mat.userData.side;
+    this.texSize = mat.userData.side ?? 0;
+    this.texW = mat.userData.w ?? this.texSize;
+    this.texH = mat.userData.h ?? this.texSize;
     this.opacity = mat.opacity;
+    this.depthBias = mat.polygonOffset ? -mat.polygonOffsetFactor * 0.000015 : 0;
     const V = this.vertices;
     const shiny = lit ? (1 - mat.roughness) ** 2 : 0;
     const view = this.view.elements;
@@ -254,8 +260,10 @@ class Software {
     const out = this.frame.data,
       depth = this.depth,
       tex = this.tex,
-      side = this.texSize,
-      t = this.opacity;
+      texW = this.texW,
+      texH = this.texH,
+      t = this.opacity,
+      bias = this.depthBias;
     for (let y = y0; y <= y1; y++) {
       // Restrict each scanline to the triangle interior before touching pixels.
       let start = x0,
@@ -275,16 +283,17 @@ class Software {
       for (let x = start; x <= end; x++, l += dx, m += ex) {
         const n = 1 - l - m;
         if (l < -0.000001 || m < -0.000001 || n < -0.000001) continue;
-        const q = l * a.q + m * b.q + n * c.q,
+        const rawQ = l * a.q + m * b.q + n * c.q,
+          q = rawQ + bias,
           i = y * W + x;
         if (q <= depth[i]) continue;
         let r = a.r * l + b.r * m + c.r * n,
           g = a.g * l + b.g * m + c.g * n,
           bl = a.b * l + b.b * m + c.b * n;
         if (tex) {
-          const u = clamp((l * a.u * a.q + m * b.u * b.q + n * c.u * c.q) / q, 0, 0.999999);
-          const v = clamp((l * a.v * a.q + m * b.v * b.q + n * c.v * c.q) / q, 0, 0.999999);
-          const idx = 4 * (((u * side) | 0) + ((v * side) | 0) * side);
+          const u = clamp((l * a.u * a.q + m * b.u * b.q + n * c.u * c.q) / rawQ, 0, 0.999999);
+          const v = clamp((l * a.v * a.q + m * b.v * b.q + n * c.v * c.q) / rawQ, 0, 0.999999);
+          const idx = 4 * (((u * texW) | 0) + ((v * texH) | 0) * texW);
           r *= tex[idx] / 255;
           g *= tex[idx + 1] / 255;
           bl *= tex[idx + 2] / 255;
